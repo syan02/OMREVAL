@@ -1,0 +1,2284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vision OMR — Testing Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    @keyframes scanLine {
+      0% { top: 0%; }
+      50% { top: 100%; }
+      100% { top: 0%; }
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary: #0a0a14;
+      --bg-card: #12121e;
+      --bg-card-hover: #1a1a2e;
+      --bg-input: #1e1e2e;
+      --border: #2a2a3e;
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #6C63FF;
+      --accent-glow: rgba(108, 99, 255, 0.3);
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --gray: #64748b;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    html[data-theme="light"] {
+      --bg-primary: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f1f5f9;
+      --bg-input: #f8fafc;
+      --border: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent: #4f46e5;
+      --accent-glow: rgba(79, 70, 229, 0.15);
+      --green: #16a34a;
+      --red: #dc2626;
+      --amber: #d97706;
+    }
+
+    html[data-theme="light"] .header {
+      background: rgba(248, 250, 252, 0.8);
+    }
+
+    .theme-toggle-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .theme-toggle-btn:hover {
+      background: var(--bg-card-hover);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* ── Header ──────────────────────────────────────── */
+    .header {
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      backdrop-filter: blur(20px);
+      background: rgba(10, 10, 20, 0.8);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      font-size: 22px;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.5px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: rgba(108, 99, 255, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(108, 99, 255, 0.3);
+    }
+    .header-status {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .header-status .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      margin-right: 6px;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── Main Layout ─────────────────────────────────── */
+    .main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 28px 32px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 28px;
+    }
+
+    @media (max-width: 1024px) {
+      .main { grid-template-columns: 1fr; }
+    }
+
+    /* ── Cards ────────────────────────────────────────── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-body { padding: 20px; }
+
+    /* ── Upload Area ──────────────────────────────────── */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      background: var(--bg-input);
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(108, 99, 255, 0.05);
+      box-shadow: 0 0 30px var(--accent-glow);
+    }
+    .upload-zone.has-file {
+      border-color: var(--green);
+      border-style: solid;
+    }
+    .upload-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.7; }
+    .upload-title { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+    .upload-hint { font-size: 12px; color: var(--text-muted); }
+    .upload-zone input { display: none; }
+
+    .file-preview {
+      margin-top: 16px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      max-height: 300px;
+    }
+    .file-preview img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: contain;
+      max-height: 300px;
+    }
+
+    /* ── Buttons ──────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 24px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s ease;
+      width: 100%;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #8b5cf6);
+      color: white;
+      box-shadow: 0 4px 15px var(--accent-glow);
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 25px var(--accent-glow);
+    }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .btn-secondary {
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--bg-card-hover); }
+
+    /* ── Stats Grid ───────────────────────────────────── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--bg-input);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .stat-value {
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .stat-value.green { color: var(--green); }
+    .stat-value.gray { color: var(--gray); }
+    .stat-value.amber { color: var(--amber); }
+
+    /* ── Image Viewer ─────────────────────────────────── */
+    .image-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 16px;
+      background: var(--bg-input);
+      border-radius: var(--radius-sm);
+      padding: 4px;
+    }
+    .image-tab {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      color: var(--text-muted);
+      border: none;
+      background: transparent;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+    .image-tab.active {
+      background: var(--accent);
+      color: white;
+    }
+    .image-tab:hover:not(.active) {
+      color: var(--text-primary);
+      background: rgba(255,255,255,0.05);
+    }
+    .image-display {
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: #000;
+      min-height: 300px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .image-display img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .image-display .placeholder {
+      color: var(--text-muted);
+      font-size: 14px;
+      text-align: center;
+      padding: 60px 20px;
+    }
+
+    /* ── Bubble Table ─────────────────────────────────── */
+    .bubble-table-wrapper {
+      max-height: 400px;
+      overflow-y: auto;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+    .bubble-table-wrapper::-webkit-scrollbar { width: 6px; }
+    .bubble-table-wrapper::-webkit-scrollbar-track { background: var(--bg-input); }
+    .bubble-table-wrapper::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    .bubble-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .bubble-table thead {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .bubble-table th {
+      padding: 10px 12px;
+      background: var(--bg-input);
+      color: var(--text-muted);
+      font-weight: 600;
+      text-align: left;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-size: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .bubble-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(42, 42, 62, 0.5);
+      color: var(--text-secondary);
+    }
+    .bubble-table tr:hover td { background: rgba(108, 99, 255, 0.03); }
+
+    .state-chip {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .state-chip.filled    { background: rgba(34,197,94,0.15); color: var(--green); }
+    .state-chip.empty     { background: rgba(100,116,139,0.15); color: var(--gray); }
+    .state-chip.ambiguous { background: rgba(245,158,11,0.15); color: var(--amber); }
+
+    /* ── Info bar ─────────────────────────────────────── */
+    .info-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 16px;
+      background: var(--bg-input);
+      border-radius: var(--radius-sm);
+      margin-bottom: 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+    .info-bar .info-item { display: flex; align-items: center; gap: 6px; }
+    .info-bar .info-value { color: var(--text-primary); font-weight: 600; }
+
+    /* ── Alert banner ─────────────────────────────────── */
+    .alert {
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .alert.warning {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      color: #fbbf24;
+    }
+    .alert.error {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #f87171;
+    }
+    .alert.show { display: block; }
+
+    /* ── Spinner ──────────────────────────────────────── */
+    .spinner {
+      width: 32px; height: 32px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 10, 20, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      border-radius: var(--radius-sm);
+    }
+    .loading-text { color: var(--text-muted); font-size: 13px; }
+
+    /* ── Right Panel ──────────────────────────────────── */
+    .right-panel { display: flex; flex-direction: column; gap: 20px; }
+
+    /* ── Empty state ──────────────────────────────────── */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; opacity: 0.5; }
+    .empty-state p { font-size: 14px; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-left">
+      <span class="logo">Vision OMR</span>
+      <span class="badge">Testing Dashboard</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 16px;">
+      <button class="theme-toggle-btn" id="themeToggleBtn" style="padding: 6px 12px; height: 34px;">
+        <span id="themeToggleIcon">☀️</span> <span id="themeToggleText">Light Mode</span>
+      </button>
+      <div class="header-status">
+        <span class="dot"></span>
+        Backend connected — <span id="apiUrl">localhost:8000</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- ── Left Panel: Upload + Controls ─────────────── -->
+    <div class="left-panel">
+      <!-- Pending Submissions Banner -->
+      <div id="pendingBanner" style="display: none; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.3); padding: 12px 16px; border-radius: var(--radius); margin-bottom: 20px; font-size: 13px; color: var(--amber); align-items: center; justify-content: space-between; transition: all 0.3s ease;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span>⚠</span>
+          <span><strong><span id="pendingCountText">0</span></strong> student report(s) pending to be saved.</span>
+        </div>
+        <span style="font-size: 11px; background: rgba(245, 158, 11, 0.2); padding: 2px 8px; border-radius: 20px; font-weight: 700;">PENDING</span>
+      </div>
+
+      <!-- Step 1: Session Setup Card -->
+      <div class="card" style="margin-bottom: 20px;" id="step1Card">
+        <div class="card-header">1️⃣ Step 1: Session Setup</div>
+        <div class="card-body">
+          <div style="margin-bottom: 12px; display: flex; gap: 12px;">
+            <div style="flex: 1;">
+              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Session ID</label>
+              <input type="text" id="sessionIdInput" value="default" style="width: 100%; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: inherit; font-size: 13px;">
+            </div>
+            <div style="flex: 1;">
+              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Subject</label>
+              <input type="text" id="subjectInput" value="Mathematics" placeholder="e.g. Mathematics" style="width: 100%; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: inherit; font-size: 13px;">
+            </div>
+            <div style="flex: 1;">
+              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Section</label>
+              <input type="text" id="sectionInput" value="A" placeholder="e.g. Section A" style="width: 100%; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: inherit; font-size: 13px;">
+            </div>
+          </div>
+          <div style="margin-bottom: 12px; display: flex; gap: 12px;">
+            <div style="flex: 1;">
+              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Expected Students in Class</label>
+              <input type="number" id="expectedStudentsInput" value="30" min="1" style="width: 100%; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: inherit; font-size: 13px;">
+            </div>
+          </div>
+          <div style="margin-bottom: 12px;">
+             <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Absentee USNs (Comma Separated)</label>
+             <textarea id="absentUsnsInput" placeholder="e.g. 1RV20CS004, 1RV20CS009" style="width: 100%; height: 50px; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: inherit; font-size: 13px; resize: vertical;"></textarea>
+          </div>
+          <button class="btn btn-primary" id="initSessionBtn" style="background: linear-gradient(135deg, var(--accent), #8b5cf6);">
+            🚀 Initialize Session
+          </button>
+          <div id="initSessionStatus" style="font-size: 11px; color: var(--text-muted); margin-top: 8px; text-align: center;"></div>
+        </div>
+      </div>
+
+      <!-- Container for subsequent steps, disabled by default -->
+      <div id="workflowStepsContainer" style="opacity: 0.5; pointer-events: none; transition: opacity 0.3s ease;">
+      
+        <!-- Step 2: Answer Key Card -->
+        <div class="card" style="margin-bottom: 20px;">
+          <div class="card-header">🔑 Step 2: Answer Key</div>
+          <div class="card-body">
+            <div style="margin-bottom: 12px;">
+              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Correct Answers (Question:Answer)</label>
+              <textarea id="answerKeyInput" placeholder="1:B&#10;2:C&#10;3:A" style="width: 100%; height: 100px; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: monospace; font-size: 13px; resize: vertical;"></textarea>
+            </div>
+            <div>
+              <button class="btn btn-secondary" id="saveAnswerKeyBtn">
+                💾 Save Answer Key
+              </button>
+            </div>
+            <div id="answerKeyStatus" style="font-size: 11px; color: var(--text-muted); margin-top: 8px; text-align: center;"></div>
+          </div>
+        </div>
+
+        <!-- Step 3: Upload Card -->
+        <div class="card" style="margin-bottom: 20px;">
+          <div class="card-header">📷 Step 3: OMR Capture Mode</div>
+          <div class="card-body">
+            <div class="image-tabs" style="margin-bottom: 16px;">
+              <button class="image-tab active" id="tabUploadMode" style="flex: 1; border: none; font-family: inherit;">Upload File</button>
+              <button class="image-tab" id="tabWebcamMode" style="flex: 1; border: none; font-family: inherit;">Live Webcam</button>
+            </div>
+
+            <!-- Upload File Mode -->
+            <div id="uploadModeContainer">
+              <div class="upload-zone" id="uploadZone">
+                <div class="upload-icon">📄</div>
+                <div class="upload-title">Drop your OMR sheet here</div>
+                <div class="upload-hint">or click to browse · JPEG / PNG / PDF · max 50 pages</div>
+                <input type="file" id="fileInput" accept="image/jpeg,image/png,image/jpg,application/pdf" multiple>
+                <div class="file-preview" id="filePreview" style="display:none;">
+                  <img id="previewImg" alt="Preview" style="display:none;">
+                  <div id="pdfPreview" style="display:none; color: var(--accent); padding: 40px 0; font-size: 14px; text-align: center; font-weight: bold;">
+                    📑 PDF Selected (Pages will be extracted)
+                  </div>
+                </div>
+              </div>
+
+              <div style="margin-top: 16px;">
+                <button class="btn btn-primary" id="evaluateBtn" disabled>
+                  🔍 Run Evaluation Pipeline
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Webcam Mode -->
+            <div id="webcamModeContainer" style="display: none; text-align: center; position: relative; max-width: 600px; margin: 0 auto 16px auto;">
+              <video id="webcamVideo" autoplay playsinline style="width: 100%; height: auto; border-radius: var(--radius); background: #000; display: block; margin: 0; border: 2px solid var(--border); box-shadow: 0 8px 30px rgba(0,0,0,0.5);"></video>
+              <img id="webcamRenderImage" style="width: 100%; height: auto; border-radius: var(--radius); display: none; margin: 0; border: 2px solid var(--border); box-shadow: 0 8px 30px rgba(0,0,0,0.5);" alt="Live Evaluation HUD" />
+              
+              <!-- Scanner overlay target guide -->
+              <div id="webcamScanGuide" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; border: 3px solid rgba(59, 130, 246, 0.3); border-radius: var(--radius); pointer-events: none; box-sizing: border-box; display: block; z-index: 5;">
+                <div style="position: absolute; top: 12px; left: 12px; width: 24px; height: 24px; border-top: 4px solid #3b82f6; border-left: 4px solid #3b82f6;"></div>
+                <div style="position: absolute; top: 12px; right: 12px; width: 24px; height: 24px; border-top: 4px solid #3b82f6; border-right: 4px solid #3b82f6;"></div>
+                <div style="position: absolute; bottom: 12px; left: 12px; width: 24px; height: 24px; border-bottom: 4px solid #3b82f6; border-left: 4px solid #3b82f6;"></div>
+                <div style="position: absolute; bottom: 12px; right: 12px; width: 24px; height: 24px; border-bottom: 4px solid #3b82f6; border-right: 4px solid #3b82f6;"></div>
+                <div style="position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(to right, transparent, #3b82f6, transparent); box-shadow: 0 0 8px #3b82f6; animation: scanLine 2s linear infinite;"></div>
+              </div>
+              
+              <!-- Glassmorphic HUD overlay -->
+              <div id="webcamHudCard" style="display: none; position: absolute; top: 16px; right: 16px; width: 220px; padding: 14px; border-radius: 12px; background: rgba(17, 24, 39, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 2px solid rgba(34, 197, 94, 0.4); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.6); text-align: left; font-family: system-ui, -apple-system, sans-serif; color: #fff; z-index: 10; pointer-events: none; transition: all 0.3s ease;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 4px;">
+                      <span style="font-size: 10px; font-weight: 800; letter-spacing: 0.8px; color: #fbbf24;">OMR LIVE HUD</span>
+                      <span id="hudStatusBadge" style="background: rgba(34, 197, 94, 0.2); color: #4ade80; padding: 2px 6px; border-radius: 4px; font-size: 8px; font-weight: bold;">ACTIVE</span>
+                  </div>
+                  <div style="margin-bottom: 6px;">
+                      <div style="font-size: 9px; color: rgba(255,255,255,0.5); text-transform: uppercase;">Student USN</div>
+                      <span id="hudUsn" style="font-weight: 700; font-family: monospace; letter-spacing: 0.5px; color: #e0f2fe;">UNKNOWN</span>
+                  </div>
+                  <div style="margin-bottom: 6px;">
+                      <div style="font-size: 9px; color: rgba(255,255,255,0.5); text-transform: uppercase;">Score:</div>
+                      <span id="hudScore" style="font-size: 22px; font-weight: 800; color: #4ade80;">0.0%</span>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 6px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 6px;">
+                      <div>
+                          <span style="color: rgba(255,255,255,0.6);">Correct:</span>
+                          <span id="hudCorrect" style="font-weight: 600; color: #4ade80;">0</span>
+                      </div>
+                      <div>
+                          <span style="color: rgba(255,255,255,0.6);">Incorrect:</span>
+                          <span id="hudIncorrect" style="font-weight: 600; color: #f87171;">0</span>
+                      </div>
+                  </div>
+                  <div id="hudReviewStatus" style="margin-top: 6px; font-size: 9px; font-weight: bold; text-align: center; padding: 4px; border-radius: 6px; background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.2);">
+                      STATUS: OK
+                  </div>
+              </div>
+
+              <canvas id="webcamCanvas" width="640" height="480" style="display: none;"></canvas>
+              <div style="display: flex; gap: 8px; justify-content: center; margin-top: 12px; margin-bottom: 12px;">
+                <button class="btn btn-primary" id="startWebcamBtn" style="padding: 8px 16px; font-size: 13px; width: auto;">Start Camera</button>
+                <button class="btn btn-secondary" id="stopWebcamBtn" style="padding: 8px 16px; font-size: 13px; width: auto; display: none;">Stop Camera</button>
+              </div>
+              <div id="webcamStatus" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Point OMR sheet at camera to scan</div>
+              
+              <!-- Webcam Freeze Confirmation Bar -->
+              <div id="webcamFreezeBar" style="display: none; background: rgba(34, 197, 94, 0.1); border: 2px dashed var(--green); padding: 16px; border-radius: var(--radius); margin-bottom: 16px; text-align: center;">
+                <div style="font-weight: 700; color: var(--green); font-size: 14px; margin-bottom: 8px;">🎉 Sheet Scanned Successfully!</div>
+                <div style="font-size: 12px; color: var(--text-primary); margin-bottom: 12px;">The scan has been frozen. Confirm the score in the HUD card.</div>
+                <div style="display: flex; gap: 8px; justify-content: center;">
+                  <button class="btn btn-primary" id="webcamConfirmSaveBtn" style="padding: 6px 12px; font-size: 12px; width: auto; background: linear-gradient(135deg, var(--green), #059669);">Confirm & Save</button>
+                  <button class="btn btn-secondary" id="webcamRescanBtn" style="padding: 6px 12px; font-size: 12px; width: auto;">Re-scan</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Batch Progress Bar Section -->
+            <div id="batchProgressSection" style="display: none; margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px;">
+              <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px;">
+                <span id="batchProgressStatus" style="color: var(--text-secondary); font-weight: 600;">Ingesting files...</span>
+                <span id="batchProgressPct" style="color: var(--accent); font-weight: 700;">0%</span>
+              </div>
+              <div style="width: 100%; height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; position: relative;">
+                <div id="batchProgressBar" style="width: 0%; height: 100%; background: linear-gradient(135deg, var(--accent), #8b5cf6); transition: width 0.3s ease;"></div>
+              </div>
+              <div id="batchProgressDetail" style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">Processed 0/0 sheets</div>
+            </div>
+            
+            <!-- Page Count Validation Alert -->
+            <div class="alert error" id="pageCountAlert" style="margin-top: 16px; display: none;">
+              <strong>⚠️ Page Count Mismatch!</strong><br>
+              <span id="pageCountAlertMsg"></span>
+            </div>
+
+            <div style="margin-top: 8px;">
+              <button class="btn btn-secondary" id="clearBtn" style="display:none;">
+                ✕ Clear & Reset
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 4: Review & Submit Card -->
+        <div class="card" style="margin-bottom: 20px;">
+          <div class="card-header">🗄️ Step 4: Review & Submit</div>
+          <div class="card-body">
+            <button class="btn btn-primary" id="reviewConfirmBtn" disabled style="margin-bottom: 12px; background: linear-gradient(135deg, #f59e0b, #d97706); font-size: 13px;">
+              ✋ Review & Confirm Before Saving
+            </button>
+            <button class="btn btn-primary" id="submitDbBtn" disabled style="margin-bottom: 12px; background: linear-gradient(135deg, var(--green), #059669); display: none;">
+              📤 Submit Confirmed Result to DB
+            </button>
+            <div id="confirmationBadge" style="display:none; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #34d399; padding: 8px 12px; border-radius: 8px; font-size: 11px; text-align: center; margin-bottom: 12px; font-weight: 600;">✅ Teacher confirmed — ready to submit</div>
+            
+            <div style="display: flex; gap: 8px;">
+              <button class="btn btn-secondary" id="downloadExcelBtn" style="flex: 1; font-size: 11px;">
+                📊 Download Excel
+              </button>
+              <button class="btn btn-secondary" id="downloadPdfBtn" style="flex: 1; font-size: 11px;">
+                📄 Download PDF
+              </button>
+            </div>
+            <div id="dbStatus" style="font-size: 11px; color: var(--text-muted); margin-top: 12px; text-align: center;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats Card -->
+      <div class="card" id="statsCard" style="display:none;">
+        <div class="card-header">📊 Detection Summary</div>
+        <div class="card-body">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-value green" id="filledCount">0</div>
+              <div class="stat-label">Filled</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value gray" id="emptyCount">0</div>
+              <div class="stat-label">Empty</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value amber" id="ambigCount">0</div>
+              <div class="stat-label">Ambiguous</div>
+            </div>
+          </div>
+
+          <div class="info-bar">
+            <div class="info-item">
+              ⏱ <span class="info-value" id="processingTime">—</span> ms
+            </div>
+            <div class="info-item">
+              🎯 <span class="info-value" id="totalDetections">—</span> detections
+            </div>
+            <div class="info-item" style="display:flex; align-items:center; gap: 6px;">
+              🆔 Student: 
+              <input type="text" id="usnInput" style="padding: 2px 6px; font-size: 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-input); color: var(--accent); width: 110px; font-weight: bold; font-family: monospace;" placeholder="UNKNOWN">
+            </div>
+          </div>
+
+          <!-- Scoring Section -->
+          <div id="scoreSection" style="display: none; margin-top: 20px; border-top: 1px solid var(--border); padding-top: 20px;">
+            <h4 style="font-size: 11px; color: var(--text-primary); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Grading Report</h4>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; background: var(--bg-input); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+              <div>
+                <div style="font-size: 24px; font-weight: 800; color: var(--green);" id="scorePercent">0%</div>
+                <div style="font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Score Percentage</div>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);"><span id="scoreCorrect">0</span> / <span id="scoreTotal">0</span></div>
+                <div style="font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Correct Answers</div>
+              </div>
+            </div>
+            <div class="stats-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 0; font-size: 12px;">
+              <div class="stat-card" style="padding: 10px 4px;">
+                <div class="stat-value green" id="scoreCorrectVal" style="font-size: 16px;">0</div>
+                <div class="stat-label" style="font-size: 8px;">Correct</div>
+              </div>
+              <div class="stat-card" style="padding: 10px 4px;">
+                <div class="stat-value red" id="scoreIncorrectVal" style="font-size: 16px;">0</div>
+                <div class="stat-label" style="font-size: 8px;">Incorrect</div>
+              </div>
+              <div class="stat-card" style="padding: 10px 4px;">
+                <div class="stat-value gray" id="scoreUnansweredVal" style="font-size: 16px;">0</div>
+                <div class="stat-label" style="font-size: 8px;">Unanswered</div>
+              </div>
+              <div class="stat-card" style="padding: 10px 4px;">
+                <div class="stat-value amber" id="scoreMultiVal" style="font-size: 16px;">0</div>
+                <div class="stat-label" style="font-size: 8px;">Multi</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="alert warning" id="reviewAlert" style="margin-top: 16px;">
+            ⚠️ Manual review required — some bubbles are ambiguous.
+          </div>
+        </div>
+      </div>
+
+      <!-- Table Card -->
+      <div class="card" id="tableCard" style="display:none;">
+        <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 20px;">
+          <span id="tableTitle">🔬 Bubble Details</span>
+          <div style="display: flex; gap: 4px; background: var(--bg-input); padding: 2px; border-radius: var(--radius-sm);">
+            <button class="image-tab active" id="btnShowBubbles" style="padding: 4px 8px; font-size: 11px;">Bubbles</button>
+            <button class="image-tab" id="btnShowGrading" style="padding: 4px 8px; font-size: 11px; display: none;">Grading</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding: 0;">
+          <!-- Bubbles Table -->
+          <div class="bubble-table-wrapper" id="bubblesTableWrapper">
+            <table class="bubble-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>State</th>
+                  <th>Fill %</th>
+                  <th>Conf.</th>
+                  <th>Review</th>
+                </tr>
+              </thead>
+              <tbody id="bubbleTableBody"></tbody>
+            </table>
+          </div>
+
+          <!-- Grading Table -->
+          <div class="bubble-table-wrapper" id="gradingTableWrapper" style="display: none;">
+            <table class="bubble-table">
+              <thead>
+                <tr>
+                  <th>Q#</th>
+                  <th>Marked</th>
+                  <th>Correct</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="gradingTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Right Panel: Image Viewer ─────────────────── -->
+    <div class="right-panel">
+
+      <div class="card">
+        <div class="card-header">🖼️ Pipeline Visualization</div>
+        <div class="card-body">
+          <div class="image-tabs" id="imageTabs">
+            <button class="image-tab active" data-view="annotated">Annotated</button>
+            <button class="image-tab" data-view="preprocessed">Preprocessed</button>
+            <button class="image-tab" data-view="original">Original</button>
+          </div>
+
+          <div class="image-display" id="imageDisplay">
+            <div class="placeholder" id="imagePlaceholder">
+              <div style="font-size: 48px; margin-bottom: 12px; opacity: 0.3;">🔬</div>
+              <p>Upload an OMR sheet and run the pipeline<br>to see annotated results here.</p>
+            </div>
+            <img id="resultImage" style="display:none;" alt="Result">
+          </div>
+        </div>
+      </div>
+
+      <!-- Error display -->
+      <div class="alert error" id="errorAlert"></div>
+
+    </div>
+
+    <!-- ── Teacher Confirmation Modal ──────────────── -->
+    <div id="confirmModal" style="display:none; position:fixed; inset:0; z-index:1000; background:rgba(0,0,0,0.7); backdrop-filter:blur(4px); overflow-y:auto;">
+      <div style="max-width:600px; margin:40px auto; background:var(--bg-card); border-radius:var(--radius); border:1px solid var(--border); box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+        <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+          <span style="font-size:15px; font-weight:700;">✋ Teacher Review & Confirmation</span>
+          <button id="closeModalBtn" style="background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;">&times;</button>
+        </div>
+        <div style="padding:20px;">
+          <!-- USN Confirmation -->
+          <div style="margin-bottom:16px;">
+            <label style="font-size:11px; color:var(--text-muted); display:block; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px; font-weight:700;">Student USN (Edit if OCR is wrong)</label>
+            <input type="text" id="modalUsnInput" style="width:100%; padding:10px 14px; border-radius:8px; border:2px solid var(--accent); background:var(--bg-input); color:var(--accent); font-family:monospace; font-size:18px; font-weight:bold; text-align:center; letter-spacing:2px;" placeholder="e.g. 4VV22IS009">
+          </div>
+          <!-- Score Summary -->
+          <div id="modalScoreSummary" style="display:flex; gap:8px; margin-bottom:16px;"></div>
+          <!-- Per-question review table -->
+          <div style="font-size:11px; color:var(--text-muted); margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px; font-weight:700;">Per-Question Grading (Override if needed)</div>
+          <div style="max-height:300px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+            <table class="bubble-table" style="font-size:12px;">
+              <thead><tr><th>Q#</th><th>Marked</th><th>Correct</th><th>Status</th><th>Override</th></tr></thead>
+              <tbody id="modalGradingBody"></tbody>
+            </table>
+          </div>
+          <!-- Action buttons -->
+          <div style="display:flex; gap:10px; margin-top:20px;">
+            <button id="modalConfirmBtn" class="btn btn-primary" style="flex:2; background:linear-gradient(135deg, var(--green), #059669); font-size:14px; padding:12px;">✅ Confirm & Approve</button>
+            <button id="modalCancelBtn" class="btn btn-secondary" style="flex:1; font-size:14px; padding:12px;">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Automatically detect the gateway URL for local dev (both laptop and mobile over Wi-Fi) and production
+    const GATEWAY_URL = window.location.hostname.includes('github.io')
+      ? 'https://omrevaluation-2.onrender.com'
+      : `http://${window.location.hostname}:3000`;
+    const WEBSOCKET_BACKEND_URL = 'wss://omrevaluation-backend.onrender.com'; // Configure this to your production FastAPI backend URL for live webcam scanning
+    
+    // Dynamically display the active IP/hostname in the header status bar
+    document.getElementById('apiUrl').textContent = window.location.host;
+    let selectedFile = null;
+    let selectedFiles = [];
+    let pendingCount = 0;
+    let resultData = null;
+
+    // ── Elements ──────────────────────────────────────────
+    const uploadZone   = document.getElementById('uploadZone');
+    const fileInput    = document.getElementById('fileInput');
+    const previewImg   = document.getElementById('previewImg');
+    const filePreview  = document.getElementById('filePreview');
+    const evaluateBtn  = document.getElementById('evaluateBtn');
+    const clearBtn     = document.getElementById('clearBtn');
+    const statsCard    = document.getElementById('statsCard');
+    const tableCard    = document.getElementById('tableCard');
+    const resultImage  = document.getElementById('resultImage');
+    const placeholder  = document.getElementById('imagePlaceholder');
+    const imageDisplay = document.getElementById('imageDisplay');
+    const errorAlert   = document.getElementById('errorAlert');
+    const reviewAlert  = document.getElementById('reviewAlert');
+
+    // Answer Key & Grading Elements
+    const sessionIdInput     = document.getElementById('sessionIdInput');
+    const answerKeyInput     = document.getElementById('answerKeyInput');
+    const saveAnswerKeyBtn   = document.getElementById('saveAnswerKeyBtn');
+    const answerKeyStatus    = document.getElementById('answerKeyStatus');
+    const usnText            = document.getElementById('usnText');
+    
+    const scoreSection       = document.getElementById('scoreSection');
+    const scorePercent       = document.getElementById('scorePercent');
+    const scoreCorrect       = document.getElementById('scoreCorrect');
+    const scoreTotal         = document.getElementById('scoreTotal');
+    const scoreCorrectVal    = document.getElementById('scoreCorrectVal');
+    const scoreIncorrectVal  = document.getElementById('scoreIncorrectVal');
+    const scoreUnansweredVal = document.getElementById('scoreUnansweredVal');
+    const scoreMultiVal      = document.getElementById('scoreMultiVal');
+
+    // Tabs
+    const btnShowBubbles      = document.getElementById('btnShowBubbles');
+    const btnShowGrading      = document.getElementById('btnShowGrading');
+    const bubblesTableWrapper = document.getElementById('bubblesTableWrapper');
+    const gradingTableWrapper = document.getElementById('gradingTableWrapper');
+    const gradingTableBody    = document.getElementById('gradingTableBody');
+    const tableTitle          = document.getElementById('tableTitle');
+
+    // ── Upload handling ───────────────────────────────────
+    uploadZone.addEventListener('click', () => fileInput.click());
+    uploadZone.addEventListener('dragover', e => {
+      e.preventDefault();
+      uploadZone.classList.add('drag-over');
+    });
+    uploadZone.addEventListener('dragleave', () => {
+      uploadZone.classList.remove('drag-over');
+    });
+    uploadZone.addEventListener('drop', e => {
+      e.preventDefault();
+      uploadZone.classList.remove('drag-over');
+      if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length) handleFiles(fileInput.files);
+    });
+
+    function handleFiles(files) {
+      if (!files.length) return;
+      
+      const fileList = Array.from(files);
+      // Validate all files
+      for (const file of fileList) {
+        if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+          showError('Please upload image files (JPEG/PNG) or a PDF.');
+          return;
+        }
+        if (file.size > 50 * 1024 * 1024) {
+          showError('File too large. Maximum size is 50 MB.');
+          return;
+        }
+      }
+
+      selectedFiles = fileList;
+      selectedFile = fileList[0]; // for backward compatibility where single operations expect it
+      
+      uploadZone.classList.add('has-file');
+      evaluateBtn.disabled = false;
+      clearBtn.style.display = 'block';
+
+      // Hide default icons
+      document.querySelector('.upload-icon').style.display = 'none';
+      filePreview.style.display = 'block';
+      const pImg = document.getElementById('previewImg');
+      const pPdf = document.getElementById('pdfPreview');
+
+      if (selectedFiles.length === 1) {
+        const file = selectedFiles[0];
+        document.querySelector('.upload-title').textContent = file.name;
+        document.querySelector('.upload-hint').textContent = `${(file.size / 1024 / 1024).toFixed(2)} MB · ${file.type}`;
+        
+        if (file.type === 'application/pdf') {
+          pImg.style.display = 'none';
+          pPdf.style.display = 'block';
+          pPdf.textContent = '📑 PDF Selected (Pages will be extracted)';
+        } else {
+          pPdf.style.display = 'none';
+          pImg.style.display = 'block';
+          const reader = new FileReader();
+          reader.onload = e => {
+            pImg.src = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        }
+      } else {
+        // Multiple files
+        document.querySelector('.upload-title').textContent = `${selectedFiles.length} files selected`;
+        const totalSize = selectedFiles.reduce((acc, f) => acc + f.size, 0);
+        document.querySelector('.upload-hint').textContent = `${(totalSize / 1024 / 1024).toFixed(2)} MB total`;
+        
+        pImg.style.display = 'none';
+        pPdf.style.display = 'block';
+        pPdf.textContent = `📑 ${selectedFiles.length} OMR sheets selected for batch evaluation`;
+      }
+      hideError();
+    }
+
+    // ── Save Answer Key ───────────────────────────────────
+    saveAnswerKeyBtn.addEventListener('click', async () => {
+      const sessionId = sessionIdInput.value.trim() || 'default';
+      const rawKey = answerKeyInput.value;
+      
+      // Parse answer key
+      const answers = {};
+      const lines = rawKey.split('\n');
+      lines.forEach(line => {
+        const parts = line.split(':');
+        if (parts.length === 2) {
+          const qNum = parseInt(parts[0].trim());
+          const ans = parts[1].trim().toUpperCase();
+          if (!isNaN(qNum) && ans) {
+            answers[qNum] = ans;
+          }
+        } else {
+          // Alternative comma separated list or space separated
+          const items = line.split(/[ ,]+/);
+          items.forEach(item => {
+            const subparts = item.split(':');
+            if (subparts.length === 2) {
+              const qNum = parseInt(subparts[0].trim());
+              const ans = subparts[1].trim().toUpperCase();
+              if (!isNaN(qNum) && ans) {
+                answers[qNum] = ans;
+              }
+            }
+          });
+        }
+      });
+
+      if (Object.keys(answers).length === 0) {
+        answerKeyStatus.textContent = '❌ Invalid format. Use: "1:A"';
+        answerKeyStatus.style.color = 'var(--red)';
+        return;
+      }
+
+      saveAnswerKeyBtn.disabled = true;
+      answerKeyStatus.textContent = 'Saving answer key...';
+      answerKeyStatus.style.color = 'var(--text-muted)';
+
+      try {
+        const resp = await fetch(`${GATEWAY_URL}/answer-key`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: sessionId, answers })
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        answerKeyStatus.textContent = `✅ Saved ${data.total_questions} questions for session "${sessionId}"`;
+        answerKeyStatus.style.color = 'var(--green)';
+      } catch (err) {
+        answerKeyStatus.textContent = `❌ Error: ${err.message}`;
+        answerKeyStatus.style.color = 'var(--red)';
+      } finally {
+        saveAnswerKeyBtn.disabled = false;
+      }
+    });
+
+    // ── Clear ─────────────────────────────────────────────
+    clearBtn.addEventListener('click', () => {
+      selectedFile = null;
+      resultData = null;
+      window.batchResults = null;
+      fileInput.value = '';
+      uploadZone.classList.remove('has-file');
+      evaluateBtn.disabled = true;
+      clearBtn.style.display = 'none';
+      filePreview.style.display = 'none';
+      document.querySelector('.upload-icon').style.display = '';
+      document.querySelector('.upload-title').style.display = 'block';
+      document.querySelector('.upload-hint').style.display = 'block';
+      statsCard.style.display = 'none';
+      tableCard.style.display = 'none';
+      resultImage.style.display = 'none';
+      placeholder.style.display = '';
+      reviewAlert.classList.remove('show');
+      scoreSection.style.display = 'none';
+      btnShowGrading.style.display = 'none';
+      document.getElementById('submitDbBtn').disabled = true;
+      document.getElementById('dbStatus').textContent = '';
+      showBubblesTab();
+      hideError();
+    });
+
+    // ── Evaluate ──────────────────────────────────────────
+    // Pending Submissions state management helpers
+    async function fetchPendingCount() {
+      const sessionId = sessionIdInput.value.trim() || 'default';
+      try {
+        const resp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}/pending-count`);
+        if (resp.ok) {
+          const data = await resp.json();
+          pendingCount = data.pending_students;
+          drawPendingBanner();
+        }
+      } catch (err) {
+        console.error("Error fetching pending count:", err);
+      }
+    }
+
+    function drawPendingBanner() {
+      const banner = document.getElementById('pendingBanner');
+      const text = document.getElementById('pendingCountText');
+      if (pendingCount > 0) {
+        text.textContent = pendingCount;
+        banner.style.display = 'flex';
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+
+    // ── Evaluate ──────────────────────────────────────────
+    evaluateBtn.addEventListener('click', async () => {
+      if (!selectedFiles.length) return;
+
+      const isBatch = selectedFiles.length > 1 || selectedFiles[0].type === 'application/pdf';
+
+      evaluateBtn.disabled = true;
+      evaluateBtn.innerHTML = '<div class="spinner" style="width:18px;height:18px;border-width:2px;margin:0 8px 0 0;"></div> Processing…';
+      hideError();
+
+      // Show loading overlay
+      const overlay = document.createElement('div');
+      overlay.className = 'loading-overlay';
+      overlay.innerHTML = '<div class="spinner"></div><div class="loading-text">Running AI pipeline…</div>';
+      imageDisplay.style.position = 'relative';
+      imageDisplay.appendChild(overlay);
+
+      try {
+        if (!isBatch) {
+          // Standard single image flow
+          const formData = new FormData();
+          formData.append('file', selectedFiles[0]);
+          const sessionId = sessionIdInput.value.trim() || 'default';
+          formData.append('session_id', sessionId);
+          formData.append('questions_per_column', '15');
+          formData.append('num_columns', '2');
+          formData.append('options', 'ABCD');
+
+          const resp = await fetch(`${GATEWAY_URL}/debug/evaluate`, { method: 'POST', body: formData });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${resp.status}`);
+          }
+          resultData = await resp.json();
+          window.batchResults = null; // Reset batch
+          
+          // Fetch next roster USN if Match by Scan Order is enabled
+          const useRosterOrder = document.getElementById('useRosterOrderCheckbox').checked;
+          if (useRosterOrder) {
+            try {
+              const nextUsn = await getNextRosterUsnFallback(sessionId);
+              if (nextUsn) {
+                resultData.usn = nextUsn;
+                document.getElementById('usnInput').value = nextUsn;
+                document.getElementById('modalUsnInput').value = nextUsn;
+              }
+            } catch(e) { console.warn(e); }
+          }
+          
+          renderResults(resultData);
+          
+          // Increment local pending count and draw banner
+          pendingCount++;
+          drawPendingBanner();
+
+          // Cleanup loading state
+          evaluateBtn.disabled = false;
+          evaluateBtn.innerHTML = '🔍 Run Evaluation Pipeline';
+          overlay.remove();
+        } else {
+          // Async Batch / PDF flow
+          document.getElementById('batchProgressSection').style.display = 'block';
+          const statusText = document.getElementById('batchProgressStatus');
+          const progressPct = document.getElementById('batchProgressPct');
+          const progressBar = document.getElementById('batchProgressBar');
+          const progressDetail = document.getElementById('batchProgressDetail');
+
+          statusText.textContent = 'Uploading files...';
+          progressPct.textContent = '0%';
+          progressBar.style.width = '0%';
+          progressDetail.textContent = `Uploading ${selectedFiles.length} file(s) to system`;
+
+          const formData = new FormData();
+          for (const f of selectedFiles) {
+            formData.append('files', f);
+          }
+          formData.append('session_id', sessionIdInput.value.trim() || 'default');
+          formData.append('questions_per_column', '15');
+          formData.append('num_columns', '2');
+          formData.append('options', 'ABCD');
+
+          const uploadResp = await fetch(`${GATEWAY_URL}/api/v1/evaluate`, {
+            method: 'POST',
+            body: formData
+          });
+
+          if (!uploadResp.ok) {
+            const err = await uploadResp.json().catch(() => ({}));
+            throw new Error(err.error || `HTTP ${uploadResp.status}`);
+          }
+
+          const initData = await uploadResp.json();
+          const taskId = initData.task_id;
+          statusText.textContent = 'Queued in background...';
+          progressDetail.textContent = `Task ID: ${taskId}`;
+
+          // Start polling
+          const pollInterval = setInterval(async () => {
+            try {
+              const pollResp = await fetch(`${GATEWAY_URL}/api/v1/tasks/${taskId}`);
+              if (!pollResp.ok) return;
+
+              const task = await pollResp.json();
+              if (task.status === 'processing' || task.status === 'queued') {
+                statusText.textContent = 'Processing sheets...';
+                progressPct.textContent = `${task.progress_pct}%`;
+                progressBar.style.width = `${task.progress_pct}%`;
+                progressDetail.textContent = `Completed ${task.progress} sheets`;
+              } else if (task.status === 'completed') {
+                clearInterval(pollInterval);
+                statusText.textContent = 'Completed!';
+                progressPct.textContent = '100%';
+                progressBar.style.width = '100%';
+                progressDetail.textContent = `Successfully processed all ${task.total} sheets`;
+
+                evaluateBtn.disabled = false;
+                evaluateBtn.innerHTML = '🔍 Run Evaluation Pipeline';
+                overlay.remove();
+
+                if (task.results && task.results.length > 0) {
+                  window.batchResults = task.results;
+                  resultData = task.results[0]; // populate first sheet in visual preview
+                  renderResults(resultData);
+
+                  // Page Count Validation
+                  const expectedCount = parseInt(document.getElementById('expectedStudentsInput').value) || 0;
+                  const absentees = document.getElementById('absentUsnsInput').value.split(',').map(s=>s.trim()).filter(Boolean);
+                  const targetCount = expectedCount - absentees.length;
+                  
+                  const pageCountAlert = document.getElementById('pageCountAlert');
+                  if (task.results.length !== targetCount) {
+                    document.getElementById('pageCountAlertMsg').textContent = `Expected ${targetCount} sheets (${expectedCount} students - ${absentees.length} absent), but processed ${task.results.length} pages!`;
+                    pageCountAlert.style.display = 'block';
+                    alert(`Warning: Page count mismatch! Expected ${targetCount} but got ${task.results.length}.`);
+                  } else {
+                    pageCountAlert.style.display = 'none';
+                    alert(`Batch processing complete! Processed ${task.results.length} pages perfectly matching expected count. Click "Submit to Database" to save all students.`);
+                  }
+                  
+                  // Update pending count
+                  await fetchPendingCount();
+                } else {
+                  showError('Batch completed but no results were returned.');
+                }
+              } else if (task.status === 'failed') {
+                clearInterval(pollInterval);
+                throw new Error(task.error || 'Background task failed');
+              }
+            } catch (pollErr) {
+              clearInterval(pollInterval);
+              showError(`Polling error: ${pollErr.message}`);
+              evaluateBtn.disabled = false;
+              evaluateBtn.innerHTML = '🔍 Run Evaluation Pipeline';
+              overlay.remove();
+            }
+          }, 1500);
+
+        }
+      } catch (err) {
+        showError(`Pipeline error: ${err.message}`);
+        evaluateBtn.disabled = false;
+        evaluateBtn.innerHTML = '🔍 Run Evaluation Pipeline';
+        overlay.remove();
+      }
+    });
+
+    // ── Tabs Toggling ─────────────────────────────────────
+    btnShowBubbles.addEventListener('click', showBubblesTab);
+    btnShowGrading.addEventListener('click', showGradingTab);
+
+    function showBubblesTab() {
+      btnShowBubbles.classList.add('active');
+      btnShowGrading.classList.remove('active');
+      bubblesTableWrapper.style.display = 'block';
+      gradingTableWrapper.style.display = 'none';
+      tableTitle.textContent = '🔬 Bubble Details';
+    }
+
+    function showGradingTab() {
+      btnShowBubbles.classList.remove('active');
+      btnShowGrading.classList.add('active');
+      bubblesTableWrapper.style.display = 'none';
+      gradingTableWrapper.style.display = 'block';
+      tableTitle.textContent = '🔑 Grading Report';
+    }
+
+    function updateScoreSummary() {
+      if (!resultData || !resultData.score_report) return;
+      const report = resultData.score_report;
+      
+      let correct = 0;
+      let incorrect = 0;
+      let unanswered = 0;
+      let multiple_marked = 0;
+      let ambiguous = 0;
+      
+      report.per_question.forEach(q => {
+        if (q.status === 'correct') correct++;
+        else if (q.status === 'incorrect') incorrect++;
+        else if (q.status === 'unanswered') unanswered++;
+        else if (q.status === 'multiple_marked') multiple_marked++;
+        else if (q.status === 'ambiguous') ambiguous++;
+      });
+      
+      const total = report.total_questions;
+      const scorePct = total > 0 ? ((correct / total) * 100) : 0;
+      
+      scorePercent.textContent = `${scorePct.toFixed(2)}%`;
+      if (scorePct >= 75) {
+        scorePercent.style.color = 'var(--green)';
+      } else if (scorePct >= 40) {
+        scorePercent.style.color = 'var(--amber)';
+      } else {
+        scorePercent.style.color = 'var(--red)';
+      }
+      
+      scoreCorrect.textContent = correct;
+      scoreTotal.textContent = total;
+      scoreCorrectVal.textContent = correct;
+      scoreIncorrectVal.textContent = incorrect;
+      scoreUnansweredVal.textContent = unanswered;
+      scoreMultiVal.textContent = multiple_marked;
+    }
+
+    // ── Render results ────────────────────────────────────
+    function renderResults(data) {
+      // Stats
+      document.getElementById('filledCount').textContent = data.filled_count;
+      document.getElementById('emptyCount').textContent = data.empty_count;
+      document.getElementById('ambigCount').textContent = data.ambiguous_count;
+      document.getElementById('processingTime').textContent = data.processing_time_ms;
+      document.getElementById('totalDetections').textContent = data.total_detections;
+      
+      // Populate USN
+      const usnInput = document.getElementById('usnInput');
+      if (data.usn && data.usn !== 'UNKNOWN') {
+        usnInput.value = data.usn;
+      } else {
+        usnInput.value = '';
+      }
+      
+      // Keep resultData in sync if user types
+      usnInput.addEventListener('input', (e) => {
+        if (resultData) resultData.usn = e.target.value.trim().toUpperCase() || 'UNKNOWN';
+      });
+
+      statsCard.style.display = '';
+
+      if (data.needs_manual_review) {
+        reviewAlert.classList.add('show');
+      } else {
+        reviewAlert.classList.remove('show');
+      }
+
+       // Enable review button (NOT submit directly)
+      document.getElementById('reviewConfirmBtn').disabled = false;
+      document.getElementById('submitDbBtn').style.display = 'none';
+      document.getElementById('submitDbBtn').disabled = true;
+      document.getElementById('confirmationBadge').style.display = 'none';
+      document.getElementById('dbStatus').textContent = '';
+      window._teacherConfirmed = false;
+      
+      // Populate Grading
+      if (data.score_report) {
+        const report = data.score_report;
+        
+        updateScoreSummary();
+        
+        scoreSection.style.display = 'block';
+        btnShowGrading.style.display = 'block';
+        showGradingTab(); // Auto-show the grading table and override dropdowns
+        
+        // Fill Grading Table
+        gradingTableBody.innerHTML = '';
+        (report.per_question || []).forEach(q => {
+          const tr = document.createElement('tr');
+          const markedText = q.marked_options.length > 0 ? q.marked_options.join(', ') : '—';
+          const correctText = q.correct_option || '—';
+          
+          let statusChipClass = 'empty';
+          if (q.status === 'correct') statusChipClass = 'filled';
+          else if (q.status === 'incorrect' || q.status === 'multiple_marked') statusChipClass = 'ambiguous';
+          
+          let actionCell = `
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="state-chip ${statusChipClass}">${q.status}</span>
+              <select class="override-select" data-qnum="${q.question_number}" style="padding: 2px 4px; font-size: 11px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); cursor: pointer;">
+                <option value="default" selected>Override...</option>
+                <option value="correct" ${q.status === 'correct' ? 'disabled' : ''}>✅ Give Marks</option>
+                <option value="incorrect" ${q.status === 'incorrect' ? 'disabled' : ''}>❌ Mark Wrong</option>
+                <option value="multiple_marked" ${q.status === 'multiple_marked' ? 'disabled' : ''}>⚠️ Multiple</option>
+              </select>
+            </div>
+          `;
+          
+          tr.innerHTML = `
+            <td style="color:var(--text-muted)">Q${q.question_number}</td>
+            <td style="font-weight: 700;">${markedText}</td>
+            <td style="color: var(--text-secondary);">${correctText}</td>
+            <td>${actionCell}</td>
+          `;
+          gradingTableBody.appendChild(tr);
+        });
+
+        // Bind events to select elements
+        document.querySelectorAll('.override-select').forEach(select => {
+          select.addEventListener('change', (e) => {
+            const qNum = parseInt(e.target.dataset.qnum);
+            const val = e.target.value;
+            if (val === 'default') return;
+            
+            const q = report.per_question.find(item => item.question_number === qNum);
+            if (q) {
+              q.status = val;
+              
+              // Update status chip
+              const statusChip = select.previousElementSibling;
+              statusChip.textContent = val;
+              
+              let newClass = 'empty';
+              if (val === 'correct') newClass = 'filled';
+              else if (val === 'incorrect' || val === 'multiple_marked') newClass = 'ambiguous';
+              statusChip.className = `state-chip ${newClass}`;
+              
+              // Update dropdown states
+              Array.from(select.options).forEach(opt => {
+                if (opt.value === 'default') opt.selected = true;
+                else opt.disabled = (opt.value === val);
+              });
+              
+              updateScoreSummary();
+            }
+          });
+        });
+      } else {
+        scoreSection.style.display = 'none';
+        btnShowGrading.style.display = 'none';
+        showBubblesTab();
+      }
+
+      // Image
+      showImage('annotated');
+
+      // Table
+      const tbody = document.getElementById('bubbleTableBody');
+      tbody.innerHTML = '';
+      (data.bubbles || []).forEach((b, i) => {
+        const tr = document.createElement('tr');
+        
+        let reviewCell = b.needs_review ? '🔍' : '—';
+        if (b.needs_review) {
+          reviewCell = `
+            <div style="display:flex; gap:4px;">
+              <button class="btn btn-secondary override-bubble-btn" data-index="${i}" data-action="filled" style="padding: 2px 6px; font-size: 10px;">✓ Fill</button>
+              <button class="btn btn-secondary override-bubble-btn" data-index="${i}" data-action="empty" style="padding: 2px 6px; font-size: 10px;">✗ Empty</button>
+            </div>
+          `;
+        }
+
+        tr.innerHTML = `
+          <td style="color:var(--text-muted)">${i + 1}</td>
+          <td><span class="state-chip ${b.state}">${b.state}</span></td>
+          <td>${(b.fill_ratio * 100).toFixed(1)}%</td>
+          <td>${(b.confidence * 100).toFixed(0)}%</td>
+          <td>${reviewCell}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      tableCard.style.display = '';
+
+      // Bind override buttons
+      document.querySelectorAll('.override-bubble-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const index = parseInt(e.target.dataset.index);
+          const action = e.target.dataset.action;
+          
+          // Update bubble state locally
+          resultData.bubbles[index].state = action;
+          resultData.bubbles[index].needs_review = false;
+          
+          const origText = e.target.textContent;
+          e.target.textContent = '...';
+          
+          try {
+            const reqPayload = {
+              session_id: document.getElementById('sessionIdInput').value.trim() || 'default',
+              questions_per_column: 15,
+              num_columns: 2,
+              options: "ABCD",
+              bubbles: resultData.bubbles
+            };
+            
+            const resp = await fetch(`${GATEWAY_URL}/re-score`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(reqPayload)
+            });
+            if (!resp.ok) throw new Error("Failed to re-score sheet");
+            
+            const scoreResp = await resp.json();
+            resultData.score_report = scoreResp;
+            
+            // Re-render UI
+            renderResults(resultData);
+          } catch (err) {
+            alert(err.message);
+            renderResults(resultData);
+          }
+        });
+      });
+    }
+
+    // ── Image tabs ────────────────────────────────────────
+    document.querySelectorAll('.image-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        if (!resultData) return;
+        document.querySelectorAll('.image-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        showImage(tab.dataset.view);
+      });
+    });
+
+    function showImage(view) {
+      if (!resultData) return;
+      const key = view + '_image_b64';
+      const b64 = resultData[key];
+      if (b64) {
+        resultImage.src = 'data:image/jpeg;base64,' + b64;
+        resultImage.style.display = '';
+        placeholder.style.display = 'none';
+      }
+    }
+
+    // ── Data Gateway & Reports ────────────────────────────
+    
+    document.getElementById('submitDbBtn').addEventListener('click', async () => {
+      let itemsToSubmit = [];
+      if (window.batchResults && window.batchResults.length > 0) {
+        itemsToSubmit = window.batchResults;
+      } else if (resultData) {
+        itemsToSubmit = [resultData];
+      }
+
+      if (itemsToSubmit.length === 0 || !itemsToSubmit[0].score_report) {
+        document.getElementById('dbStatus').textContent = '❌ No graded result to submit.';
+        document.getElementById('dbStatus').style.color = 'var(--red)';
+        return;
+      }
+      
+      const submitBtn = document.getElementById('submitDbBtn');
+      submitBtn.disabled = true;
+      const statusEl = document.getElementById('dbStatus');
+      statusEl.textContent = `Submitting ${itemsToSubmit.length} results...`;
+      statusEl.style.color = 'var(--text-muted)';
+      
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      const subject = document.getElementById('subjectInput').value.trim() || 'Evaluation Session';
+      const section = document.getElementById('sectionInput').value.trim() || '';
+      const expectedStudents = parseInt(document.getElementById('expectedStudentsInput').value) || 0;
+      
+      try {
+        // First ensure session exists (create if not)
+        try {
+          const checkResp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}`);
+          if (checkResp.status === 404) {
+            await fetch(`${GATEWAY_URL}/api/sessions`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ 
+                id: sessionId, 
+                subject: subject,
+                section: section,
+                total_questions: itemsToSubmit[0].score_report.total_questions,
+                expected_students: expectedStudents
+              })
+            });
+          }
+        } catch(e) { console.warn(e); }
+        
+        let successCount = 0;
+        // Then submit each result
+        for (const item of itemsToSubmit) {
+          const report = item.score_report;
+          if (!report) continue;
+          
+          let currentUsn = item.usn || 'UNKNOWN';
+          // Ensure we grab any manual edits from the UI if this is the currently viewed item
+          if (item === resultData) {
+            const uiUsn = document.getElementById('usnInput').value.trim().toUpperCase();
+            if (uiUsn) currentUsn = uiUsn;
+          }
+
+          const payload = {
+            session_id: sessionId,
+            usn: currentUsn,
+            score: report.correct,
+            total: report.total_questions,
+            correct: report.correct,
+            incorrect: report.incorrect,
+            unanswered: report.unanswered,
+            multiple_marked: report.multiple_marked,
+            score_percent: report.score_percent,
+            per_question: report.per_question,
+            expected_students: expectedStudents
+          };
+          
+          const resp = await fetch(`${GATEWAY_URL}/api/results`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          
+          if (resp.ok) {
+             successCount++;
+          }
+        }
+        
+        statusEl.textContent = `✅ Saved ${successCount}/${itemsToSubmit.length} results to database!`;
+        statusEl.style.color = 'var(--green)';
+        
+        // Re-fetch pending count from database gateway
+        await fetchPendingCount();
+      } catch (err) {
+        statusEl.textContent = `❌ Error: Could not connect to Data Gateway on port 3000.`;
+        statusEl.style.color = 'var(--red)';
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+    
+    document.getElementById('initSessionBtn').addEventListener('click', async () => {
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      const absenteesStr = document.getElementById('absentUsnsInput').value;
+      const statusEl = document.getElementById('initSessionStatus');
+      
+      const usns = absenteesStr.split(',').map(s => s.trim()).filter(Boolean);
+      const expectedStudents = parseInt(document.getElementById('expectedStudentsInput').value) || 0;
+      
+      if (expectedStudents <= 0) {
+         statusEl.textContent = '❌ Expected students must be > 0';
+         statusEl.style.color = 'var(--red)';
+         return;
+      }
+
+      statusEl.textContent = 'Initializing Session...';
+      try {
+        const subject = document.getElementById('subjectInput').value.trim() || 'Evaluation Session';
+        const section = document.getElementById('sectionInput').value.trim() || '';
+        
+        // Ensure session exists
+        try {
+          const checkResp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}`);
+          if (checkResp.status === 404) {
+            await fetch(`${GATEWAY_URL}/api/sessions`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ 
+                id: sessionId, 
+                subject: subject,
+                section: section,
+                total_questions: 30, // Fallback if no result was uploaded yet
+                expected_students: expectedStudents
+              })
+            });
+          }
+        } catch (e) { console.warn(e); }
+
+        // Submit absentees if any
+        if (usns.length > 0) {
+          const resp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}/absentees`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ session_id: sessionId, usns })
+          });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        }
+        
+        statusEl.textContent = `✅ Session initialized. ${usns.length} absentees saved!`;
+        statusEl.style.color = 'var(--green)';
+        
+        // Re-fetch pending count from database gateway
+        await fetchPendingCount();
+        
+        // Unlock Step 2
+        document.getElementById('workflowStepsContainer').style.opacity = '1';
+        document.getElementById('workflowStepsContainer').style.pointerEvents = 'auto';
+        
+        // Lock Step 1
+        const initBtn = document.getElementById('initSessionBtn');
+        document.getElementById('sessionIdInput').disabled = true;
+        document.getElementById('subjectInput').disabled = true;
+        document.getElementById('sectionInput').disabled = true;
+        document.getElementById('expectedStudentsInput').disabled = true;
+        document.getElementById('absentUsnsInput').disabled = true;
+        initBtn.disabled = true;
+        initBtn.textContent = '🔒 Session Locked';
+        
+      } catch (err) {
+        statusEl.textContent = `❌ Error: ${err.message}`;
+        statusEl.style.color = 'var(--red)';
+      }
+    });
+    
+    document.getElementById('downloadExcelBtn').addEventListener('click', () => {
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      window.open(`${GATEWAY_URL}/api/reports/download/${sessionId}?format=excel`, '_blank');
+    });
+    
+    document.getElementById('downloadPdfBtn').addEventListener('click', () => {
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      window.open(`${GATEWAY_URL}/api/reports/download/${sessionId}?format=pdf`, '_blank');
+    });
+
+    // ── Error handling ────────────────────────────────────
+    function showError(msg) {
+      errorAlert.textContent = '❌ ' + msg;
+      errorAlert.classList.add('show');
+    }
+    function hideError() {
+      errorAlert.classList.remove('show');
+    }
+    // ── Teacher Confirmation Modal Logic ────────────────
+    const confirmModal = document.getElementById('confirmModal');
+    const modalUsnInput = document.getElementById('modalUsnInput');
+    const modalScoreSummary = document.getElementById('modalScoreSummary');
+    const modalGradingBody = document.getElementById('modalGradingBody');
+    
+    function openConfirmModal() {
+      if (!resultData || !resultData.score_report) {
+        alert('No graded result to review. Please run the evaluation pipeline first.');
+        return;
+      }
+      
+      const report = resultData.score_report;
+      const currentUsn = document.getElementById('usnInput').value.trim() || resultData.usn || 'UNKNOWN';
+      
+      // Fill USN
+      modalUsnInput.value = currentUsn;
+      
+      // Fill score summary
+      const correct = report.per_question.filter(q => q.status === 'correct').length;
+      const incorrect = report.per_question.filter(q => q.status === 'incorrect').length;
+      const unanswered = report.per_question.filter(q => q.status === 'unanswered' || q.status === 'empty').length;
+      const multi = report.per_question.filter(q => q.status === 'multiple_marked').length;
+      const total = report.total_questions;
+      const pct = total > 0 ? ((correct / total) * 100).toFixed(1) : 0;
+      
+      modalScoreSummary.innerHTML = `
+        <div style="flex:1; background:var(--bg-input); padding:10px; border-radius:8px; text-align:center; border:1px solid var(--border);">
+          <div style="font-size:20px; font-weight:800; color:var(--green);">${correct}</div>
+          <div style="font-size:8px; color:var(--text-muted); text-transform:uppercase;">Correct</div>
+        </div>
+        <div style="flex:1; background:var(--bg-input); padding:10px; border-radius:8px; text-align:center; border:1px solid var(--border);">
+          <div style="font-size:20px; font-weight:800; color:var(--red);">${incorrect}</div>
+          <div style="font-size:8px; color:var(--text-muted); text-transform:uppercase;">Incorrect</div>
+        </div>
+        <div style="flex:1; background:var(--bg-input); padding:10px; border-radius:8px; text-align:center; border:1px solid var(--border);">
+          <div style="font-size:20px; font-weight:800; color:var(--gray);">${unanswered}</div>
+          <div style="font-size:8px; color:var(--text-muted); text-transform:uppercase;">Unanswered</div>
+        </div>
+        <div style="flex:1; background:var(--bg-input); padding:10px; border-radius:8px; text-align:center; border:1px solid var(--border);">
+          <div style="font-size:20px; font-weight:800; color:var(--amber);">${multi}</div>
+          <div style="font-size:8px; color:var(--text-muted); text-transform:uppercase;">Multiple</div>
+        </div>
+        <div style="flex:1; background:var(--bg-input); padding:10px; border-radius:8px; text-align:center; border:1px solid var(--border);">
+          <div style="font-size:20px; font-weight:800; color:${parseFloat(pct) >= 40 ? 'var(--green)' : 'var(--red)'};">${pct}%</div>
+          <div style="font-size:8px; color:var(--text-muted); text-transform:uppercase;">Score</div>
+        </div>
+      `;
+      
+      // Fill per-question table with overrides
+      modalGradingBody.innerHTML = '';
+      (report.per_question || []).forEach(q => {
+        const tr = document.createElement('tr');
+        const markedText = q.marked_options.length > 0 ? q.marked_options.join(', ') : '\u2014';
+        const correctText = q.correct_option || '\u2014';
+        
+        let chipClass = 'empty';
+        let chipColor = '';
+        if (q.status === 'correct') { chipClass = 'filled'; chipColor = 'background:rgba(16,185,129,0.2); color:#34d399;'; }
+        else if (q.status === 'incorrect') { chipClass = 'ambiguous'; chipColor = 'background:rgba(239,68,68,0.2); color:#f87171;'; }
+        else if (q.status === 'multiple_marked') { chipClass = 'ambiguous'; chipColor = 'background:rgba(245,158,11,0.2); color:#fbbf24;'; }
+        else { chipColor = 'background:rgba(156,163,175,0.2); color:#9ca3af;'; }
+        
+        tr.innerHTML = `
+          <td style="color:var(--text-muted)">Q${q.question_number}</td>
+          <td style="font-weight:700;">${markedText}</td>
+          <td style="color:var(--text-secondary);">${correctText}</td>
+          <td><span class="state-chip ${chipClass}" style="font-size:10px;">${q.status}</span></td>
+          <td>
+            <select class="modal-override" data-qnum="${q.question_number}" style="padding:2px 4px; font-size:10px; border-radius:4px; border:1px solid var(--border); background:var(--bg-input); color:var(--text-primary); cursor:pointer;">
+              <option value="default">--</option>
+              <option value="correct" ${q.status === 'correct' ? 'disabled' : ''}>\u2705 Correct</option>
+              <option value="incorrect" ${q.status === 'incorrect' ? 'disabled' : ''}>\u274c Wrong</option>
+              <option value="unanswered" ${q.status === 'unanswered' || q.status === 'empty' ? 'disabled' : ''}>\u2796 Unanswered</option>
+              <option value="multiple_marked" ${q.status === 'multiple_marked' ? 'disabled' : ''}>\u26a0\ufe0f Multiple</option>
+            </select>
+          </td>
+        `;
+        modalGradingBody.appendChild(tr);
+      });
+      
+      // Bind modal override selects
+      document.querySelectorAll('.modal-override').forEach(sel => {
+        sel.addEventListener('change', (e) => {
+          const qNum = parseInt(e.target.dataset.qnum);
+          const val = e.target.value;
+          if (val === 'default') return;
+          
+          const q = report.per_question.find(item => item.question_number === qNum);
+          if (q) {
+            q.status = val;
+            // Update the chip in the same row
+            const chip = e.target.closest('tr').querySelector('.state-chip');
+            chip.textContent = val;
+            chip.className = 'state-chip ' + (val === 'correct' ? 'filled' : val === 'incorrect' || val === 'multiple_marked' ? 'ambiguous' : 'empty');
+            // Reset select
+            e.target.value = 'default';
+            // Recalculate summary
+            openConfirmModal(); // re-render
+          }
+        });
+      });
+      
+      confirmModal.style.display = 'block';
+    }
+    
+    function closeConfirmModal() {
+      confirmModal.style.display = 'none';
+    }
+    
+    // Review button opens the modal
+    document.getElementById('reviewConfirmBtn').addEventListener('click', openConfirmModal);
+    document.getElementById('closeModalBtn').addEventListener('click', closeConfirmModal);
+    document.getElementById('modalCancelBtn').addEventListener('click', closeConfirmModal);
+    
+    // Confirm button: apply USN override, mark as confirmed, unlock submit
+    document.getElementById('modalConfirmBtn').addEventListener('click', () => {
+      const confirmedUsn = modalUsnInput.value.trim().toUpperCase();
+      if (!confirmedUsn) {
+        alert('Please enter a valid USN before confirming.');
+        return;
+      }
+      
+      // Apply the confirmed USN
+      document.getElementById('usnInput').value = confirmedUsn;
+      if (resultData) resultData.usn = confirmedUsn;
+      
+      // Recalculate scores after any overrides
+      updateScoreSummary();
+      renderResults(resultData);
+      
+      // Mark as confirmed
+      window._teacherConfirmed = true;
+      document.getElementById('confirmationBadge').style.display = 'block';
+      document.getElementById('submitDbBtn').style.display = '';
+      document.getElementById('submitDbBtn').disabled = false;
+      document.getElementById('reviewConfirmBtn').innerHTML = '\u2705 Reviewed \u2014 Click to Re-review';
+      
+      closeConfirmModal();
+    });
+
+    // ── Webcam & WebSocket Controller ─────────────────────
+    const tabUploadMode = document.getElementById('tabUploadMode');
+    const tabWebcamMode = document.getElementById('tabWebcamMode');
+    const uploadModeContainer = document.getElementById('uploadModeContainer');
+    const webcamModeContainer = document.getElementById('webcamModeContainer');
+    const webcamVideo = document.getElementById('webcamVideo');
+    const webcamRenderImage = document.getElementById('webcamRenderImage');
+    const webcamHudCard = document.getElementById('webcamHudCard');
+    const hudUsn = document.getElementById('hudUsn');
+    const hudScore = document.getElementById('hudScore');
+    const hudCorrect = document.getElementById('hudCorrect');
+    const hudIncorrect = document.getElementById('hudIncorrect');
+    const hudReviewStatus = document.getElementById('hudReviewStatus');
+    const webcamCanvas = document.getElementById('webcamCanvas');
+    const startWebcamBtn = document.getElementById('startWebcamBtn');
+    const stopWebcamBtn = document.getElementById('stopWebcamBtn');
+    const webcamStatus = document.getElementById('webcamStatus');
+    
+    let localStream = null;
+    let ws = null;
+    let scanInterval = null;
+    let isScanning = false;
+    
+    // Tab switching
+    tabUploadMode.addEventListener('click', () => {
+      tabUploadMode.classList.add('active');
+      tabWebcamMode.classList.remove('active');
+      uploadModeContainer.style.display = 'block';
+      webcamModeContainer.style.display = 'none';
+      stopWebcam();
+    });
+    
+    tabWebcamMode.addEventListener('click', () => {
+      tabWebcamMode.classList.add('active');
+      tabUploadMode.classList.remove('active');
+      webcamModeContainer.style.display = 'block';
+      uploadModeContainer.style.display = 'none';
+    });
+    
+    async function getNextRosterUsnFallback(sessionId) {
+      try {
+        const resp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}/next-usn`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.next_usn) {
+            return data.next_usn;
+          }
+        }
+      } catch (e) {
+        console.warn('Server next-usn fetch failed, using client-side fallback:', e);
+      }
+      try {
+        const rosterStr = document.getElementById('rosterUsnsInput').value;
+        const absenteesStr = document.getElementById('absentUsnsInput').value;
+        const roster = rosterStr.split(/[\n,\t\r]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+        const absentees = absenteesStr.split(/[\n,\t\r]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+        const activeRoster = roster.filter(u => !absentees.includes(u));
+        if (activeRoster.length === 0) return null;
+        let savedCount = 0;
+        try {
+          const countResp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}/pending-count`);
+          if (countResp.ok) {
+            const cData = await countResp.json();
+            savedCount = cData.submitted_students || 0;
+          }
+        } catch(e) {}
+        if (savedCount < activeRoster.length) {
+          return activeRoster[savedCount];
+        }
+      } catch(e) {
+        console.warn('Client-side fallback failed:', e);
+      }
+      return null;
+    }
+
+    function wsMessageHandler(event) {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.filled_count > 0 && !window._webcamFrozen) {
+          const sessionId = sessionIdInput.value.trim() || 'default';
+          window._webcamFrozen = true;
+          window._frozenResult = data;
+          resultData = data;
+          stopScanning();
+          if (ws) { ws.close(); ws = null; }
+          document.getElementById('webcamFreezeBar').style.display = 'block';
+          document.getElementById('webcamScanGuide').style.display = 'none';
+          webcamStatus.textContent = '✅ Scan Frozen.';
+          webcamStatus.style.color = 'var(--green)';
+          if (data.annotated_image_b64) {
+            webcamVideo.style.display = 'none';
+            webcamRenderImage.src = 'data:image/jpeg;base64,' + data.annotated_image_b64;
+            webcamRenderImage.style.display = 'block';
+          }
+          
+          const useRosterOrder = document.getElementById('useRosterOrderCheckbox').checked;
+          if (useRosterOrder) {
+            getNextRosterUsnFallback(sessionId)
+              .then(nextUsn => {
+                if (nextUsn) {
+                  resultData.usn = nextUsn;
+                  document.getElementById('usnInput').value = nextUsn;
+                  document.getElementById('modalUsnInput').value = nextUsn;
+                }
+                hudUsn.textContent = resultData.usn || data.usn || 'UNKNOWN';
+                if (data.score_report) {
+                  hudScore.textContent = data.score_report.score_percent.toFixed(1) + '%';
+                  hudScore.style.color = data.score_report.score_percent >= 40.0 ? '#4ade80' : '#f87171';
+                  hudCorrect.textContent = data.score_report.correct + ' / ' + data.score_report.total_questions;
+                  hudIncorrect.textContent = data.score_report.incorrect;
+                  const hasReview = data.score_report.incorrect > 0 || data.score_report.unanswered > 0;
+                  hudReviewStatus.textContent = hasReview ? '⚠️ REVIEW REQUIRED' : '🟢 STATUS: OK';
+                  hudReviewStatus.style.background = hasReview ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)';
+                  hudReviewStatus.style.color = hasReview ? '#f87171' : '#4ade80';
+                  hudReviewStatus.style.borderColor = hasReview ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.2)';
+                }
+                webcamHudCard.style.display = 'block';
+                renderResults(resultData);
+              })
+              .catch(e => {
+                console.warn(e);
+                hudUsn.textContent = resultData.usn || data.usn || 'UNKNOWN';
+                if (data.score_report) {
+                  hudScore.textContent = data.score_report.score_percent.toFixed(1) + '%';
+                  hudScore.style.color = data.score_report.score_percent >= 40.0 ? '#4ade80' : '#f87171';
+                  hudCorrect.textContent = data.score_report.correct + ' / ' + data.score_report.total_questions;
+                  hudIncorrect.textContent = data.score_report.incorrect;
+                  const hasReview = data.score_report.incorrect > 0 || data.score_report.unanswered > 0;
+                  hudReviewStatus.textContent = hasReview ? '⚠️ REVIEW REQUIRED' : '🟢 STATUS: OK';
+                  hudReviewStatus.style.background = hasReview ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)';
+                  hudReviewStatus.style.color = hasReview ? '#f87171' : '#4ade80';
+                  hudReviewStatus.style.borderColor = hasReview ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.2)';
+                }
+                webcamHudCard.style.display = 'block';
+                renderResults(resultData);
+              });
+          } else {
+            hudUsn.textContent = resultData.usn || data.usn || 'UNKNOWN';
+            if (data.score_report) {
+              hudScore.textContent = data.score_report.score_percent.toFixed(1) + '%';
+              hudScore.style.color = data.score_report.score_percent >= 40.0 ? '#4ade80' : '#f87171';
+              hudCorrect.textContent = data.score_report.correct + ' / ' + data.score_report.total_questions;
+              hudIncorrect.textContent = data.score_report.incorrect;
+              const hasReview = data.score_report.incorrect > 0 || data.score_report.unanswered > 0;
+              hudReviewStatus.textContent = hasReview ? '⚠️ REVIEW REQUIRED' : '🟢 STATUS: OK';
+              hudReviewStatus.style.background = hasReview ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)';
+              hudReviewStatus.style.color = hasReview ? '#f87171' : '#4ade80';
+              hudReviewStatus.style.borderColor = hasReview ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.2)';
+            }
+            webcamHudCard.style.display = 'block';
+            renderResults(resultData);
+          }
+          return;
+        }
+        if (!window._webcamFrozen) {
+          resultData = data;
+          if (data.annotated_image_b64) {
+            webcamVideo.style.display = 'none';
+            webcamRenderImage.src = 'data:image/jpeg;base64,' + data.annotated_image_b64;
+            webcamRenderImage.style.display = 'block';
+          }
+        }
+      } catch (e) {
+        console.error("Error parsing websocket frame", e);
+      }
+    }
+
+    function wsErrorHandler(err) {
+      if (!window._webcamFrozen) {
+        webcamStatus.textContent = '❌ Connection error.';
+        webcamStatus.style.color = 'var(--red)';
+      }
+    }
+
+    function wsCloseHandler() {
+      if (!window._webcamFrozen) {
+        webcamStatus.textContent = 'Tunnel closed.';
+        webcamStatus.style.color = 'var(--text-secondary)';
+      }
+    }
+
+    startWebcamBtn.addEventListener('click', async () => {
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: 640, height: 480 }
+        });
+        webcamVideo.srcObject = localStream;
+        startWebcamBtn.style.display = 'none';
+        stopWebcamBtn.style.display = 'inline-block';
+        webcamStatus.textContent = 'Connecting network tunnel...';
+        webcamStatus.style.color = 'var(--text-secondary)';
+        
+        // Initialize WebSocket
+        let wsUrl = GATEWAY_URL.replace(/^http/, 'ws') + '/ws/evaluate';
+        ws = new WebSocket(wsUrl);
+        
+        ws.onopen = () => {
+          webcamStatus.textContent = 'Streaming live frames...';
+          webcamStatus.style.color = 'var(--green)';
+          startScanning();
+        };
+        
+        ws.onmessage = wsMessageHandler;
+        ws.onerror = wsErrorHandler;
+        ws.onclose = wsCloseHandler;
+        
+        ws.onerror = (err) => {
+          if (!window._webcamFrozen) {
+            webcamStatus.textContent = '❌ Connection error.';
+            webcamStatus.style.color = 'var(--red)';
+          }
+        };
+        
+        ws.onclose = () => {
+          if (!window._webcamFrozen) {
+            webcamStatus.textContent = 'Tunnel closed.';
+            webcamStatus.style.color = 'var(--text-muted)';
+            stopScanning();
+          }
+        };
+        
+      } catch (err) {
+        webcamStatus.textContent = `❌ Camera access failed: ${err.message}`;
+        webcamStatus.style.color = 'var(--red)';
+      }
+    });
+    
+    stopWebcamBtn.addEventListener('click', stopWebcam);
+    
+    function stopWebcam() {
+      stopScanning();
+      window._webcamFrozen = false;
+      window._frozenResult = null;
+      document.getElementById('webcamFreezeBar').style.display = 'none';
+      webcamRenderImage.style.display = 'none';
+      webcamRenderImage.src = '';
+      webcamVideo.style.display = 'block';
+      document.getElementById('webcamScanGuide').style.display = 'block';
+      webcamHudCard.style.display = 'none';
+      if (localStream) {
+        localStream.getTracks().forEach(track => track.stop());
+        localStream = null;
+      }
+      webcamVideo.srcObject = null;
+      if (ws) {
+        ws.close();
+        ws = null;
+      }
+      startWebcamBtn.style.display = 'inline-block';
+      stopWebcamBtn.style.display = 'none';
+      webcamStatus.textContent = 'Point OMR sheet at camera to scan';
+      webcamStatus.style.color = 'var(--text-secondary)';
+    }
+
+    // Webcam freeze action buttons
+    document.getElementById('webcamRescanBtn').addEventListener('click', () => {
+      window._webcamFrozen = false;
+      window._frozenResult = null;
+      document.getElementById('webcamFreezeBar').style.display = 'none';
+      webcamRenderImage.style.display = 'none';
+      webcamRenderImage.src = '';
+      webcamVideo.style.display = 'block';
+      document.getElementById('webcamScanGuide').style.display = 'block';
+      webcamHudCard.style.display = 'none';
+      webcamStatus.textContent = 'Restarting scan...';
+      webcamStatus.style.color = 'var(--text-secondary)';
+      
+      // Reconnect WebSocket and resume scanning
+      let wsUrl = GATEWAY_URL.replace(/^http/, 'ws') + '/ws/evaluate';
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => {
+        webcamStatus.textContent = 'Streaming live frames...';
+        webcamStatus.style.color = 'var(--green)';
+        startScanning();
+      };
+      ws.onmessage = ws.onmessage; // Keep the same handler
+      ws.onerror = ws.onerror;
+      ws.onclose = ws.onclose;
+    });
+
+    document.getElementById('webcamConfirmSaveBtn').addEventListener('click', async () => {
+      const item = window._frozenResult;
+      if (!item || !item.score_report) {
+        alert('No graded result to save.');
+        return;
+      }
+      
+      const confirmBtn = document.getElementById('webcamConfirmSaveBtn');
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Saving...';
+      
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      const subject = document.getElementById('subjectInput').value.trim() || 'Evaluation Session';
+      const section = document.getElementById('sectionInput').value.trim() || '';
+      const expectedStudents = parseInt(document.getElementById('expectedStudentsInput').value) || 0;
+      
+      try {
+        // Ensure session exists
+        try {
+          const checkResp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}`);
+          if (checkResp.status === 404) {
+            await fetch(`${GATEWAY_URL}/api/sessions`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ 
+                id: sessionId, 
+                subject: subject,
+                section: section,
+                total_questions: item.score_report.total_questions,
+                expected_students: expectedStudents
+              })
+            });
+          }
+        } catch(e) { console.warn(e); }
+        
+        // Grab edited USN from UI if any
+        let currentUsn = item.usn || 'UNKNOWN';
+        const uiUsn = document.getElementById('usnInput').value.trim().toUpperCase();
+        if (uiUsn) currentUsn = uiUsn;
+
+        const payload = {
+          session_id: sessionId,
+          usn: currentUsn,
+          score: item.score_report.correct,
+          total: item.score_report.total_questions,
+          correct: item.score_report.correct,
+          incorrect: item.score_report.incorrect,
+          unanswered: item.score_report.unanswered,
+          multiple_marked: item.score_report.multiple_marked,
+          score_percent: item.score_report.score_percent,
+          per_question: item.score_report.per_question
+        };
+        
+        const resp = await fetch(`${GATEWAY_URL}/api/results`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        
+        if (resp.ok) {
+          alert(`✅ Result for USN ${currentUsn} saved successfully!`);
+          document.getElementById('webcamFreezeBar').style.display = 'none';
+          window._webcamFrozen = false;
+          window._frozenResult = null;
+          await fetchPendingCount();
+          stopWebcam();
+        } else {
+          alert('❌ Failed to save result to database.');
+        }
+      } catch (err) {
+        console.error(err);
+        alert('❌ Error saving result.');
+      } finally {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Confirm & Save';
+      }
+    });
+
+    // Theme Toggle UI logic
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const themeToggleIcon = document.getElementById('themeToggleIcon');
+    const themeToggleText = document.getElementById('themeToggleText');
+    
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    document.documentElement.dataset.theme = savedTheme;
+    updateThemeUI(savedTheme);
+    
+    themeToggleBtn.addEventListener('click', () => {
+      const currentTheme = document.documentElement.dataset.theme || 'dark';
+      const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = newTheme;
+      localStorage.setItem('theme', newTheme);
+      updateThemeUI(newTheme);
+    });
+    
+    function updateThemeUI(theme) {
+      if (theme === 'light') {
+        themeToggleIcon.textContent = '🌙';
+        themeToggleText.textContent = 'Dark Mode';
+      } else {
+        themeToggleIcon.textContent = '☀️';
+        themeToggleText.textContent = 'Light Mode';
+      }
+    }
+    
+    function startScanning() {
+      if (isScanning) return;
+      isScanning = true;
+      const ctx = webcamCanvas.getContext('2d');
+      
+      scanInterval = setInterval(() => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        if (webcamVideo.readyState < 2) return; // Wait until frame data is ready
+        
+        try {
+          // Draw video frame onto canvas
+          ctx.drawImage(webcamVideo, 0, 0, webcamCanvas.width, webcamCanvas.height);
+          
+          // Convert to base64 jpeg
+          const dataUrl = webcamCanvas.toDataURL('image/jpeg', 0.6); // 60% quality compression
+          
+          // Send payload
+          const sessionId = sessionIdInput.value.trim() || 'default';
+          ws.send(JSON.stringify({
+            image: dataUrl,
+            session_id: sessionId
+          }));
+        } catch (err) {
+          console.error("Failed to capture/send webcam frame:", err);
+        }
+      }, 100); // 10 frames per second
+    }
+    
+    function stopScanning() {
+      isScanning = false;
+      if (scanInterval) {
+        clearInterval(scanInterval);
+        scanInterval = null;
+      }
+    }
+
+    // Initial check on load
+    fetchPendingCount();
+
+  </script>
+</body>
+</html>

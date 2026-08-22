@@ -1,0 +1,8 @@
+{
+  "venvPath": "backend_ai",
+  "venv": "venv",
+  "extraPaths": [
+    "backend_ai",
+    "backend_ai/venv/Lib/site-packages"
+  ]
+}

@@ -1,0 +1,3986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vision OMR — Testing Dashboard</title>
+  <script>
+    (function() {
+      const token = localStorage.getItem('session_token');
+      const userRole = localStorage.getItem('user_role');
+      if (!token || (userRole !== 'faculty' && userRole !== 'admin')) {
+        localStorage.clear();
+        window.location.replace('/login');
+      } else {
+        document.documentElement.classList.add('authenticated');
+      }
+    })();
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Caveat:wght@400;700&family=Great+Vibes&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    @keyframes scanLine {
+      0% { top: 0%; }
+      50% { top: 100%; }
+      100% { top: 0%; }
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary: #F4F6F9;
+      --bg-card: #FFFFFF;
+      --bg-card-hover: #F1F5F9;
+      --bg-input: #F4F6F9;
+      --border: #E1E5EB;
+      --text-primary: #16324F;
+      --text-secondary: #7A8799;
+      --text-muted: #7A8799;
+      --accent: #16324F;
+      --accent-hover: #0E2338;
+      --accent-glow: rgba(22, 50, 79, 0.12);
+      --green: #1F7A5C;
+      --red: #C0392B;
+      --amber: #B8860B;
+      --gray: #7A8799;
+      --radius: 12px;
+      --radius-sm: 10px;
+    }
+
+    html[data-theme="dark"] {
+      --bg-primary: #0F172A;
+      --bg-card: #1E293B;
+      --bg-card-hover: #263244;
+      --bg-input: #0F172A;
+      --border: #334155;
+      --text-primary: #F8FAFC;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #22D3EE;
+      --accent-hover: #06B6D4;
+      --accent-glow: rgba(34, 211, 238, 0.15);
+      --green: #10B981;
+      --red: #F87171;
+      --amber: #FBBF24;
+    }
+
+    .theme-toggle-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .theme-toggle-btn:hover {
+      background: var(--bg-card-hover);
+    }
+
+    body {
+      display: none;
+    }
+    html.authenticated body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+      display: block;
+    }
+
+    /* ── Header ──────────────────────────────────────── */
+    .header {
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      backdrop-filter: blur(20px);
+      background: rgba(248, 250, 252, 0.8);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    html[data-theme="dark"] .header {
+      background: rgba(15, 23, 42, 0.8);
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: var(--accent-glow);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    .header-status {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .header-status .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      margin-right: 6px;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── Main Layout ─────────────────────────────────── */
+    .main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px 20px 80px 20px;
+    }
+
+    /* ── Step Indicator ──────────────────────────────── */
+    .step-indicator {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .step-indicator .step {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      transition: all 0.2s;
+    }
+    .step-indicator .step.active {
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .step-indicator .step.completed {
+      color: var(--green);
+      font-weight: 600;
+    }
+    .step-indicator .step-sep {
+      color: var(--text-muted);
+      font-size: 16px;
+      user-select: none;
+    }
+
+    /* ── Page Views ─────────────────────────────────── */
+    .page-view {
+      display: none;
+      width: 100%;
+      opacity: 0;
+      transition: opacity 0.2s ease-in-out;
+    }
+    .page-view.active {
+      display: block;
+      opacity: 1;
+    }
+    .page-view-centered {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 12px 0;
+    }
+
+    /* ── Page 3 Results Grid ────────────────────────── */
+    .results-grid {
+      display: grid;
+      grid-template-columns: 1.12fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .results-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ── Action Bar ──────────────────────────────────── */
+    .action-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255, 255, 255, 0.95);
+      border-top: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      z-index: 99;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.03);
+    }
+    html[data-theme="dark"] .action-bar {
+      background: rgba(30, 41, 59, 0.95);
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
+    }
+    .action-bar-right {
+      display: flex;
+      gap: 12px;
+      margin-left: auto;
+    }
+
+    /* ── Unsaved warning inline banner ───────────────── */
+    .scan-another-warning {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: rgba(217, 119, 6, 0.1);
+      border: 1px solid rgba(217, 119, 6, 0.3);
+      border-radius: var(--radius-sm);
+      color: var(--amber);
+      font-size: 13px;
+      margin-top: 16px;
+      animation: pulseAlert 2s infinite;
+    }
+    @keyframes pulseAlert {
+      0%, 100% { border-color: rgba(217, 119, 6, 0.3); }
+      50% { border-color: rgba(217, 119, 6, 0.6); }
+    }
+
+    /* ── Cards ────────────────────────────────────────── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-body { padding: 20px; }
+
+    /* ── Upload Area ──────────────────────────────────── */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      background: var(--bg-input);
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(108, 99, 255, 0.05);
+      box-shadow: 0 0 30px var(--accent-glow);
+    }
+    .upload-zone.has-file {
+      border-color: var(--green);
+      border-style: solid;
+    }
+    .upload-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.7; }
+    .upload-title { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+    .upload-hint { font-size: 12px; color: var(--text-muted); }
+    .upload-zone input { display: none; }
+
+    .file-preview {
+      margin-top: 16px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      max-height: 300px;
+    }
+    .file-preview img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: contain;
+      max-height: 300px;
+    }
+
+    /* ── Buttons ──────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 24px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s ease;
+      width: 100%;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .btn-secondary {
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--bg-card-hover); }
+
+    /* ── Stats Grid ───────────────────────────────────── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      padding: 20px;
+      text-align: center;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .stat-value {
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .stat-value.green { color: var(--green); }
+    .stat-value.gray { color: var(--gray); }
+    .stat-value.amber { color: var(--amber); }
+
+    /* ── Image Viewer ─────────────────────────────────── */
+    .image-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 16px;
+      background: var(--bg-input);
+      border-radius: var(--radius-sm);
+      padding: 4px;
+    }
+    .image-tab {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      color: var(--text-muted);
+      border: none;
+      background: transparent;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+    .image-tab.active {
+      background: var(--accent);
+      color: white;
+    }
+    .image-tab:hover:not(.active) {
+      color: var(--text-primary);
+      background: rgba(255,255,255,0.05);
+    }
+    .image-display {
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: #000;
+      min-height: 300px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .image-display img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .image-display .placeholder {
+      color: var(--text-muted);
+      font-size: 14px;
+      text-align: center;
+      padding: 60px 20px;
+    }
+
+    /* ── Bubble Table ─────────────────────────────────── */
+    .bubble-table-wrapper {
+      max-height: 400px;
+      overflow-y: auto;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+    .bubble-table-wrapper::-webkit-scrollbar { width: 6px; }
+    .bubble-table-wrapper::-webkit-scrollbar-track { background: var(--bg-input); }
+    .bubble-table-wrapper::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    .bubble-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .bubble-table thead {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .bubble-table th {
+      padding: 10px 12px;
+      background: var(--bg-input);
+      color: var(--text-muted);
+      font-weight: 600;
+      text-align: left;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-size: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .bubble-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(42, 42, 62, 0.5);
+      color: var(--text-secondary);
+    }
+    .bubble-table tr:hover td { background: rgba(108, 99, 255, 0.03); }
+
+    .state-chip {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .state-chip.filled    { background: rgba(34,197,94,0.15); color: var(--green); }
+    .state-chip.empty     { background: rgba(100,116,139,0.15); color: var(--gray); }
+    .state-chip.ambiguous { background: rgba(245,158,11,0.15); color: var(--amber); }
+
+    /* ── Info bar ─────────────────────────────────────── */
+    .info-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 16px;
+      background: var(--bg-input);
+      border-radius: var(--radius-sm);
+      margin-bottom: 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+    .info-bar .info-item { display: flex; align-items: center; gap: 6px; }
+    .info-bar .info-value { color: var(--text-primary); font-weight: 600; }
+
+    /* ── Alert banner ─────────────────────────────────── */
+    .alert {
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .alert.warning {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      color: #fbbf24;
+    }
+    .alert.error {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #f87171;
+    }
+    .alert.show { display: block; }
+
+    /* ── Spinner ──────────────────────────────────────── */
+    .spinner {
+      width: 32px; height: 32px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 10, 20, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      border-radius: var(--radius-sm);
+    }
+    .loading-text { color: var(--text-muted); font-size: 13px; }
+
+    /* ── Right Panel ──────────────────────────────────── */
+    .right-panel { display: flex; flex-direction: column; gap: 20px; }
+
+    /* ── Empty state ──────────────────────────────────── */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; opacity: 0.5; }
+    .empty-state p { font-size: 14px; }
+    
+    @keyframes laserSweep {
+      0% { top: 0%; }
+      50% { top: 100%; }
+      100% { top: 0%; }
+    }
+    @keyframes curtainSweep {
+      0% { background-position: 0% 0%; }
+      50% { background-position: 0% 100%; }
+      100% { background-position: 0% 0%; }
+    }
+    @keyframes scannerGlow {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 0.9; }
+    }
+    @keyframes textPulse {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-left">
+      <span class="logo">Vision OMR</span>
+      <span class="badge">Testing Dashboard</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 16px;">
+      <span style="font-size: 13px; color: var(--text-muted);">Welcome, <strong id="headerUsername" style="color: var(--text-primary);">Faculty</strong></span>
+      
+      <a href="/admin" id="headerAdminLink" class="theme-toggle-btn" style="padding: 6px 12px; height: 34px; display: none; text-decoration: none; align-items: center; justify-content: center; background: rgba(79, 70, 229, 0.1); border-color: var(--accent); color: var(--accent);">
+        ⚙️ Admin Panel
+      </a>
+
+      <button class="theme-toggle-btn" id="headerLogoutBtn" style="padding: 6px 12px; height: 34px; border-color: #ef4444; color: #ef4444; background: transparent;">
+        🚪 Log Out
+      </button>
+
+      <button class="theme-toggle-btn" id="themeToggleBtn" style="padding: 6px 12px; height: 34px;">
+        <span id="themeToggleIcon">☀️</span> <span id="themeToggleText">Light Mode</span>
+      </button>
+      <div class="header-status">
+        <span class="dot"></span>
+        Backend connected — <span id="apiUrl">localhost:8000</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Step Indicator -->
+  <nav class="step-indicator" id="stepIndicator">
+    <div class="step active" onclick="navigateToStep(1)" id="stepInd1">
+      <span>●</span> 1. Session Setup
+    </div>
+    <div class="step-sep">›</div>
+    <div class="step" onclick="navigateToStep(2)" id="stepInd2">
+      <span>○</span> 2. OMR Capture
+    </div>
+    <div class="step-sep">›</div>
+    <div class="step" onclick="navigateToStep(3)" id="stepInd3">
+      <span>○</span> 3. Results & Pipeline
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- Page 1: Session & Answer Key -->
+    <div class="page-view active" id="pageView1">
+      <div class="page-view-centered">
+        <!-- Pending Submissions Banner -->
+        <div id="pendingBanner" style="display: none; background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.3); padding: 12px 16px; border-radius: var(--radius); margin-bottom: 20px; font-size: 13px; color: var(--amber); align-items: center; justify-content: space-between; transition: all 0.3s ease;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span>⚠</span>
+            <span><strong><span id="pendingCountText">0</span></strong> student report(s) pending to be saved.</span>
+          </div>
+          <span style="font-size: 11px; background: rgba(245, 158, 11, 0.2); padding: 2px 8px; border-radius: 20px; font-weight: 700;">PENDING</span>
+        </div>
+
+        <!-- Step 1: Session Setup Card -->
+        <div class="card" style="margin-bottom: 20px;" id="step1Card">
+          <div class="card-header">1️⃣ Step 1: Session Setup</div>
+          <div class="card-body">
+            <div style="margin-bottom: 12px; display: grid; grid-template-columns: 1.2fr 1.5fr 0.8fr; gap: 12px;">
+              <div>
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Session ID</label>
+                <input type="text" id="sessionIdInput" value="default" style="width: 100%; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: inherit; font-size: 13px;">
+              </div>
+              <div>
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Subject</label>
+                <input type="text" id="subjectInput" value="Mathematics" placeholder="e.g. Mathematics" style="width: 100%; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: inherit; font-size: 13px;">
+              </div>
+              <div>
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Section</label>
+                <input type="text" id="sectionInput" value="A" placeholder="e.g. A" style="width: 100%; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: inherit; font-size: 13px;">
+              </div>
+            </div>
+            <div style="margin-bottom: 12px; display: grid; grid-template-columns: 1fr; gap: 12px;">
+              <div>
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Expected Students in Class</label>
+                <input type="number" id="expectedStudentsInput" value="30" min="1" style="width: 100%; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: inherit; font-size: 13px;">
+              </div>
+              <div>
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Absentee USNs (Comma Separated)</label>
+                <textarea id="absentUsnsInput" placeholder="e.g. 1RV20CS004, 1RV20CS009" style="width: 100%; height: 50px; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: inherit; font-size: 13px; resize: vertical;"></textarea>
+              </div>
+              <div>
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Student Roster (Registered USNs, Comma Separated)</label>
+                <textarea id="rosterUsnsInput" placeholder="e.g. 4VV23CS101, 4VV23CS102, 4VV23CS205" style="width: 100%; height: 50px; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: inherit; font-size: 13px; resize: vertical;"></textarea>
+                <div style="margin-top: 6px; display: flex; align-items: center; gap: 6px;">
+                  <input type="checkbox" id="useRosterOrderCheckbox" style="width: auto; cursor: pointer; margin: 0;">
+                  <label for="useRosterOrderCheckbox" style="font-size: 11px; color: var(--text-secondary); cursor: pointer; font-weight: 600; margin: 0; user-select: none;">Match by Scan Order (Disable USN OCR)</label>
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-primary" id="initSessionBtn" style="background: var(--accent);">
+              🚀 Initialize Session
+            </button>
+            <div id="initSessionStatus" style="font-size: 11px; color: var(--text-muted); margin-top: 8px; text-align: center;"></div>
+          </div>
+        </div>
+
+        <!-- Container for subsequent steps, disabled by default -->
+        <div id="workflowStepsContainer" style="opacity: 0.5; pointer-events: none; transition: opacity 0.3s ease;">
+          <!-- Step 2: Answer Key Card -->
+          <div class="card" style="margin-bottom: 20px;">
+            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>🔑 Step 2: Answer Key</span>
+              <span id="versionBadgesContainer" style="font-size: 11px; font-weight: 600; color: var(--text-muted);"></span>
+            </div>
+            <div class="card-body">
+              <div style="margin-bottom: 12px;">
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Select Key Version</label>
+                <div class="image-tabs" style="margin-bottom: 10px;" id="answerKeyVersionTabs">
+                  <button type="button" class="image-tab active" data-ver="DEFAULT">Default / Single</button>
+                  <button type="button" class="image-tab" data-ver="A">Version A</button>
+                  <button type="button" class="image-tab" data-ver="B">Version B</button>
+                  <button type="button" class="image-tab" data-ver="C">Version C</button>
+                  <button type="button" class="image-tab" data-ver="D">Version D</button>
+                </div>
+                <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Correct Answers for <span id="activeVersionLabel" style="color: var(--accent);">Default</span> (Question:Answer)</label>
+                <textarea id="answerKeyInput" placeholder="1:B&#10;2:C&#10;3:A" style="width: 100%; height: 100px; padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-family: monospace; font-size: 13px; resize: vertical;"></textarea>
+              </div>
+              <div>
+                <button class="btn btn-secondary" id="saveAnswerKeyBtn">
+                  💾 Save Answer Key (<span id="btnVersionLabel">Default</span>)
+                </button>
+              </div>
+              <div id="answerKeyStatus" style="font-size: 11px; color: var(--text-muted); margin-top: 8px; text-align: center;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Bar for Page 1 -->
+      <div class="action-bar">
+        <div></div>
+        <div class="action-bar-right">
+          <button class="btn btn-primary" id="btnGoToCapture" style="width: auto; padding: 10px 20px;" disabled>Proceed to Capture →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Page 2: OMR Capture -->
+    <div class="page-view" id="pageView2">
+      <div class="page-view-centered">
+        <!-- Step 3: Upload Card -->
+        <div class="card" style="margin-bottom: 20px;">
+          <div class="card-header">📷 Step 3: OMR Capture Mode</div>
+          <div class="card-body">
+            <div style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; background: var(--bg-input); padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+              <label for="scanVersionSelect" style="font-size: 11px; color: var(--text-muted); margin: 0; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Active Exam Version for Scan Batch:</label>
+              <select id="scanVersionSelect" style="padding: 4px 10px; border-radius: var(--radius-sm); border: 1px solid var(--accent); background: var(--bg-card); color: var(--accent); font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;">
+                <option value="DEFAULT">Default / Single Version</option>
+                <option value="A">Version A</option>
+                <option value="B">Version B</option>
+                <option value="C">Version C</option>
+                <option value="D">Version D</option>
+              </select>
+            </div>
+            <div class="image-tabs" style="margin-bottom: 16px;">
+              <button class="image-tab active" id="tabUploadMode" style="flex: 1; border: none; font-family: inherit;">Upload File</button>
+              <button class="image-tab" id="tabWebcamMode" style="flex: 1; border: none; font-family: inherit;">Live Webcam</button>
+            </div>
+
+            <!-- Upload File Mode -->
+            <div id="uploadModeContainer">
+              <div class="upload-zone" id="uploadZone">
+                <div class="upload-icon">📄</div>
+                <div class="upload-title">Drop your OMR sheet here</div>
+                <div class="upload-hint">or click to browse · JPEG / PNG / PDF · max 100 pages</div>
+                <input type="file" id="fileInput" accept="image/jpeg,image/png,image/jpg,application/pdf" multiple>
+                <div class="file-preview" id="filePreview" style="display:none;">
+                  <img id="previewImg" alt="Preview" style="display:none;">
+                  <div id="pdfPreview" style="display:none; color: var(--accent); padding: 40px 0; font-size: 14px; text-align: center; font-weight: bold;">
+                    📑 PDF Selected (Pages will be extracted)
+                  </div>
+                </div>
+              </div>
+
+              <div style="margin-top: 16px;">
+                <button class="btn btn-primary" id="evaluateBtn" disabled>
+                  🔍 Run Evaluation Pipeline
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Webcam Mode -->
+            <div id="webcamModeContainer" style="display: none; text-align: center; position: relative; max-width: 600px; margin: 0 auto 16px auto;">
+              <video id="webcamVideo" autoplay playsinline style="width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: var(--radius); background: #000; display: block; margin: 0; border: 2px solid var(--border); box-shadow: 0 8px 30px rgba(0,0,0,0.5);"></video>
+              <img id="webcamRenderImage" style="width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: var(--radius); display: none; margin: 0; border: 2px solid var(--border); box-shadow: 0 8px 30px rgba(0,0,0,0.5);" alt="Live Evaluation HUD" />
+              
+              <!-- Manual Capture Button -->
+              <button id="manualCaptureBtn" style="display: none; position: absolute; top: 16px; left: 16px; z-index: 10; background: var(--accent); color: white; border: none; border-radius: 20px; padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); transition: background 0.2s, transform 0.1s;">
+                📸 Capture Now
+              </button>
+
+              <!-- Clean Viewfinder Guide -->
+              <div id="webcamScanGuide" style="display: none; position: absolute; inset: 20px; border: 2px dashed rgba(255, 255, 255, 0.5); border-radius: 8px; pointer-events: none; z-index: 5; transition: border-color 0.2s ease, border-style 0.2s ease;">
+                <!-- Clean white corner brackets -->
+                <div style="position: absolute; top: -2px; left: -2px; width: 16px; height: 16px; border-top: 3px solid #ffffff; border-left: 3px solid #ffffff; border-top-left-radius: 6px;"></div>
+                <div style="position: absolute; top: -2px; right: -2px; width: 16px; height: 16px; border-top: 3px solid #ffffff; border-right: 3px solid #ffffff; border-top-right-radius: 6px;"></div>
+                <div style="position: absolute; bottom: -2px; left: -2px; width: 16px; height: 16px; border-bottom: 3px solid #ffffff; border-left: 3px solid #ffffff; border-bottom-left-radius: 6px;"></div>
+                <div style="position: absolute; bottom: -2px; right: -2px; width: 16px; height: 16px; border-bottom: 3px solid #ffffff; border-right: 3px solid #ffffff; border-bottom-right-radius: 6px;"></div>
+                
+                <!-- Clean status text at the bottom -->
+                <div id="scannerGuideText" style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); color: #ffffff; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; background: rgba(15, 23, 42, 0.8); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); text-transform: uppercase; white-space: nowrap;">
+                  Align OMR sheet inside frame
+                </div>
+              </div>
+              
+              <!-- Glassmorphic HUD overlay -->
+              <div id="webcamHudCard" style="display: none; position: absolute; top: 16px; right: 16px; width: 220px; padding: 14px; border-radius: 12px; background: rgba(17, 24, 39, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 2px solid rgba(34, 197, 94, 0.4); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.6); text-align: left; font-family: system-ui, -apple-system, sans-serif; color: #fff; z-index: 10; pointer-events: none; transition: all 0.3s ease;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 4px;">
+                      <span style="font-size: 10px; font-weight: 800; letter-spacing: 0.8px; color: #fbbf24;">OMR LIVE HUD</span>
+                      <span id="hudStatusBadge" style="background: rgba(34, 197, 94, 0.2); color: #4ade80; padding: 2px 6px; border-radius: 4px; font-size: 8px; font-weight: bold;">ACTIVE</span>
+                  </div>
+                  <div style="margin-bottom: 6px;">
+                      <div style="font-size: 9px; color: rgba(255,255,255,0.5); text-transform: uppercase;">Student USN</div>
+                      <span id="hudUsn" style="font-weight: 700; font-family: monospace; letter-spacing: 0.5px; color: #e0f2fe;">UNKNOWN</span>
+                  </div>
+                  <div style="margin-bottom: 6px;">
+                      <div style="font-size: 9px; color: rgba(255,255,255,0.5); text-transform: uppercase;">Score:</div>
+                      <span id="hudScore" style="font-size: 22px; font-weight: 800; color: #4ade80;">0.0%</span>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 6px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 6px;">
+                      <div>
+                          <span style="color: rgba(255,255,255,0.6);">Correct:</span>
+                          <span id="hudCorrect" style="font-weight: 600; color: #4ade80;">0</span>
+                      </div>
+                      <div>
+                          <span style="color: rgba(255,255,255,0.6);">Incorrect:</span>
+                          <span id="hudIncorrect" style="font-weight: 600; color: #f87171;">0</span>
+                      </div>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 9px; margin-bottom: 4px;">
+                      <span style="color: rgba(255,255,255,0.5);">Resolution:</span>
+                      <span id="hudResolution" style="font-weight: 600; color: #e0f2fe;">—</span>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 9px; margin-bottom: 6px;">
+                      <span style="color: rgba(255,255,255,0.5);">Warp Status:</span>
+                      <span id="hudWarpStatus" style="font-weight: 600; color: #4ade80;">—</span>
+                  </div>
+                  <div id="hudReviewStatus" style="margin-top: 6px; font-size: 9px; font-weight: bold; text-align: center; padding: 4px; border-radius: 6px; background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.2);">
+                      STATUS: OK
+                  </div>
+              </div>
+
+              <canvas id="webcamCanvas" width="640" height="480" style="display: none;"></canvas>
+              <div style="display: flex; gap: 8px; justify-content: center; margin-top: 12px; margin-bottom: 12px;">
+                <button class="btn btn-primary" id="startWebcamBtn" style="padding: 8px 16px; font-size: 13px; width: auto;">Start Camera</button>
+                <button class="btn btn-secondary" id="stopWebcamBtn" style="padding: 8px 16px; font-size: 13px; width: auto; display: none;">Stop Camera</button>
+              </div>
+              <div id="webcamStatus" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Point OMR sheet at camera to scan</div>
+              
+              <!-- Webcam Freeze Confirmation Bar -->
+              <div id="webcamFreezeBar" style="display: none; background: rgba(34, 197, 94, 0.1); border: 2px dashed var(--green); padding: 16px; border-radius: var(--radius); margin-bottom: 16px; text-align: center;">
+                <div style="font-weight: 700; color: var(--green); font-size: 14px; margin-bottom: 8px;">🎉 Sheet Scanned Successfully!</div>
+                <div style="font-size: 12px; color: var(--text-primary); margin-bottom: 12px;">The scan has been frozen. Confirm the score in the HUD card.</div>
+                <div style="display: flex; gap: 8px; justify-content: center;">
+                  <button class="btn btn-primary" id="webcamConfirmSaveBtn" style="padding: 6px 12px; font-size: 12px; width: auto; background: var(--green);">Confirm & Save</button>
+                  <button class="btn btn-secondary" id="webcamRescanBtn" style="padding: 6px 12px; font-size: 12px; width: auto;">Re-scan</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Batch Progress Bar Section -->
+            <div id="batchProgressSection" style="display: none; margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px;">
+              <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px;">
+                <span id="batchProgressStatus" style="color: var(--text-secondary); font-weight: 600;">Ingesting files...</span>
+                <span id="batchProgressPct" style="color: var(--accent); font-weight: 700;">0%</span>
+              </div>
+              <div style="width: 100%; height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; position: relative;">
+                <div id="batchProgressBar" style="width: 0%; height: 100%; background: var(--accent); transition: width 0.3s ease;"></div>
+              </div>
+              <div id="batchProgressDetail" style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">Processed 0/0 sheets</div>
+            </div>
+            
+            <!-- Page Count Validation Alert -->
+            <div class="alert error" id="pageCountAlert" style="margin-top: 16px; display: none;">
+              <strong>⚠️ Page Count Mismatch!</strong><br>
+              <span id="pageCountAlertMsg"></span>
+            </div>
+
+            <!-- Batch Navigation -->
+            <div id="batchNavigatorContainer" style="display: none; margin-top: 16px; padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-input);">
+              <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; font-weight: 700; display: flex; justify-content: space-between;">
+                <span>📑 Batch Sheets Navigator</span>
+                <span id="batchCountBadge" style="color: var(--accent); font-weight: 800;">0 sheets</span>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <select id="batchSheetSelect" style="flex: 1; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-primary); font-size: 12px; cursor: pointer;"></select>
+              </div>
+            </div>
+
+            <div style="margin-top: 8px;">
+              <button class="btn btn-secondary" id="clearBtn" style="display:none;">
+                ✕ Clear & Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Bar for Page 2 -->
+      <div class="action-bar">
+        <button class="btn btn-secondary" id="btnBackToSetup" style="width: auto; padding: 10px 20px;">← Back to Setup</button>
+        <div></div>
+      </div>
+    </div>
+
+    <!-- Page 3: Results & Pipeline -->
+    <div class="page-view" id="pageView3">
+      <!-- Input Quality & Rejection Error Popup Modal -->
+      <div id="qualityErrorModal" style="display:none; position:fixed; inset:0; z-index:2000; background:rgba(15,23,42,0.75); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); align-items:center; justify-content:center;">
+        <div style="max-width:520px; width:90%; background:var(--bg-card); border-radius:16px; border:2px solid var(--red); box-shadow:0 25px 50px -12px rgba(220,38,38,0.25); padding:28px; text-align:center; position:relative;">
+          <div style="width:64px; height:64px; border-radius:50%; background:rgba(220,38,38,0.12); color:var(--red); display:flex; align-items:center; justify-content:center; margin:0 auto 16px auto; font-size:32px; font-weight:bold;">
+            ⚠️
+          </div>
+          <h3 id="qualityErrorTitle" style="font-size:18px; font-weight:800; color:var(--text-primary); margin-bottom:10px;">Scan Quality Rejected</h3>
+          <div id="qualityErrorDetail" style="font-size:13px; color:var(--text-primary); margin-bottom:20px; line-height:1.6; background:var(--bg-input); padding:14px; border-radius:10px; border:1px solid var(--border); font-weight:600; text-align:left;">
+            Only 4 question row(s) detected (expected ≥ 7). Ensure the full OMR sheet is visible and not cropped.
+          </div>
+          <div style="display:flex; gap:12px; justify-content:center;">
+            <button id="btnQualityErrorDismiss" onclick="document.getElementById('qualityErrorModal').style.display='none'" class="btn btn-primary" style="background:var(--accent); padding:10px 24px; font-size:13px; font-weight:700; width:auto;">
+              📸 Retake / Try Again
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Unsaved Results Warning Modal -->
+      <div id="unsavedWarningModal" style="display:none; position:fixed; inset:0; z-index:1001; background:rgba(0,0,0,0.6); backdrop-filter:blur(4px); align-items:center; justify-content:center;">
+        <div style="max-width:480px; width:90%; background:var(--bg-card); border-radius:var(--radius); border:1px solid var(--border); box-shadow:0 20px 60px rgba(0,0,0,0.3); padding:24px; text-align:center;">
+          <div style="font-size:40px; margin-bottom:12px; color:var(--amber);">⚠️</div>
+          <h3 style="font-size:16px; font-weight:700; color:var(--text-primary); margin-bottom:8px;">Unsaved Grading Results</h3>
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:20px; line-height:1.5;">This scanned result has not been saved to the database. Proceeding to a new scan will discard these results.</p>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <button id="btnWarningSaveProceed" class="btn btn-primary" style="background:var(--green); font-size:13px; padding:10px 16px;">💾 Save & Proceed</button>
+            <button id="btnWarningDiscardProceed" class="btn btn-secondary" style="font-size:13px; padding:10px 16px; color: var(--text-primary); border-color: var(--border);">Discard & Scan Next</button>
+            <button onclick="document.getElementById('unsavedWarningModal').style.display='none'" class="btn btn-secondary" style="background:transparent; border:none; color:var(--text-muted); font-size:12px; padding:4px; cursor:pointer;">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results View Batch Navigator Bar -->
+      <div id="resultsBatchNavCard" style="display: none; margin-top: 16px; padding: 14px; border-radius: var(--radius); border: 1px solid var(--accent); background: var(--bg-card); box-shadow: var(--shadow-sm);">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 14px; font-weight: 700; color: var(--accent);">📑 Batch Sheet Review Selector:</span>
+            <span id="resultsBatchBadge" style="background: var(--accent); color: white; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700;">0 / 0 Sheets</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex: 1; max-width: 480px;">
+            <button class="btn btn-secondary" id="btnPrevBatchSheet" style="padding: 6px 12px; font-size: 12px; width: auto;">◀ Prev</button>
+            <select id="resultsBatchSheetSelect" style="flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-size: 12px; font-weight: 600; cursor: pointer;"></select>
+            <button class="btn btn-secondary" id="btnNextBatchSheet" style="padding: 6px 12px; font-size: 12px; width: auto;">Next ▶</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-grid" style="margin-top: 16px;">
+        <!-- Left: Stats, Score, Grading, Submit -->
+        <div class="right-panel">
+          <!-- Step 4: Review & Submit Card -->
+          <div class="card" style="margin-bottom: 20px;">
+            <div class="card-header">🗄️ Step 4: Review & Submit</div>
+            <div class="card-body">
+              <!-- Professor Signature Option -->
+              <div style="margin-bottom: 12px;">
+                <label for="facultyNameInput" style="display: block; font-size: 11px; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px;">✍️ Professor Name (for PDF Signature):</label>
+                <input type="text" id="facultyNameInput" value="Prof. Faculty" style="width: 100%; padding: 8px 12px; font-size: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary); outline: none; box-sizing: border-box;" />
+              </div>
+
+              <!-- Individual Student Sheet PDF Report with Photo -->
+              <button class="btn btn-secondary" id="downloadStudentSheetPdfBtn" style="width: 100%; font-size: 12px; font-weight: 700; margin-bottom: 12px; padding: 10px; background: var(--bg-input); border: 1px solid var(--accent); color: var(--accent); display: flex; align-items: center; justify-content: center; gap: 6px;">
+                📥 Download Student Sheet Report (PDF)
+              </button>
+
+              <button class="btn btn-primary" id="reviewConfirmBtn" disabled style="margin-bottom: 8px; background: var(--amber); font-size: 13px;">
+                ✋ Review & Confirm Before Saving
+              </button>
+              <button class="btn btn-primary" id="submitDbBtn" disabled style="margin-bottom: 12px; background: var(--green);">
+                📤 Submit Result to DB
+              </button>
+              <div id="confirmationBadge" style="display:none; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #34d399; padding: 8px 12px; border-radius: 8px; font-size: 11px; text-align: center; margin-bottom: 12px; font-weight: 600;">✅ Teacher confirmed — ready to submit</div>
+              
+              <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                <button class="btn btn-secondary" id="downloadExcelBtn" style="flex: 1; font-size: 11px;">📊 Excel Summary</button>
+                <button class="btn btn-secondary" id="downloadPdfBtn" style="flex: 1; font-size: 11px;">📄 PDF Summary</button>
+              </div>
+              <button class="btn btn-secondary" id="downloadDetailedPdfBtn" style="width: 100%; font-size: 11px; margin-bottom: 8px;">📑 PDF Session Report</button>
+              <div id="dbStatus" style="font-size: 11px; color: var(--text-muted); margin-top: 4px; text-align: center;"></div>
+            </div>
+          </div>
+
+          <!-- Stats Card -->
+          <div class="card" id="statsCard" style="display:none; margin-bottom: 20px;">
+            <div class="card-header">📊 Detection Summary</div>
+            <div class="card-body">
+              <div class="stats-grid">
+                <div class="stat-card">
+                  <div class="stat-value green" id="filledCount">0</div>
+                  <div class="stat-label">Filled</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-value gray" id="emptyCount">0</div>
+                  <div class="stat-label">Empty</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-value amber" id="ambigCount">0</div>
+                  <div class="stat-label">Ambiguous</div>
+                </div>
+              </div>
+
+              <div class="info-bar" style="display: none !important;">
+                <div class="info-item">
+                  ⏱ <span class="info-value" id="processingTime">—</span> ms
+                </div>
+                <div class="info-item">
+                  📐 Res: <span class="info-value" id="imageResolution">—</span>
+                </div>
+                <div class="info-item">
+                  🔄 Warp: <span class="info-value" id="warpStatus">—</span>
+                </div>
+                <div class="info-item">
+                  🎯 <span class="info-value" id="totalDetections">—</span> detections
+                </div>
+              </div>
+              <div style="margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                <label for="usnInput" style="font-size: 12px; font-weight: 600; color: var(--text-primary);">🆔 Student USN:</label>
+                <input type="text" id="usnInput" style="padding: 4px 8px; font-size: 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary); width: 140px; font-weight: bold; font-family: monospace;" placeholder="UNKNOWN">
+              </div>
+
+              <!-- Scoring Section -->
+              <div id="scoreSection" style="display: none; margin-top: 20px; border-top: 1px solid var(--border); padding-top: 20px;">
+                <h4 style="font-size: 11px; color: var(--text-primary); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;">Grading Report</h4>
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; background: var(--bg-input); padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                  <div>
+                    <div style="font-size: 24px; font-weight: 800; color: var(--green);" id="scorePercent">0%</div>
+                    <div style="font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Score Percentage</div>
+                  </div>
+                  <div style="text-align: right;">
+                    <div style="font-size: 14px; font-weight: 700; color: var(--text-primary);"><span id="scoreCorrect">0</span> / <span id="scoreTotal">0</span></div>
+                    <div style="font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Correct Answers</div>
+                  </div>
+                </div>
+                <div class="stats-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 0; font-size: 12px;">
+                  <div class="stat-card" style="padding: 10px 4px;">
+                    <div class="stat-value green" id="scoreCorrectVal" style="font-size: 16px;">0</div>
+                    <div class="stat-label" style="font-size: 8px;">Correct</div>
+                  </div>
+                  <div class="stat-card" style="padding: 10px 4px;">
+                    <div class="stat-value red" id="scoreIncorrectVal" style="font-size: 16px;">0</div>
+                    <div class="stat-label" style="font-size: 8px;">Incorrect</div>
+                  </div>
+                  <div class="stat-card" style="padding: 10px 4px;">
+                    <div class="stat-value gray" id="scoreUnansweredVal" style="font-size: 16px;">0</div>
+                    <div class="stat-label" style="font-size: 8px;">Unanswered</div>
+                  </div>
+                  <div class="stat-card" style="padding: 10px 4px;">
+                    <div class="stat-value amber" id="scoreMultiVal" style="font-size: 16px;">0</div>
+                    <div class="stat-label" style="font-size: 8px;">Multi</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="alert warning" id="reviewAlert" style="margin-top: 16px;">
+                ⚠️ Manual review required — some bubbles are ambiguous.
+              </div>
+            </div>
+          </div>
+
+          <!-- Table Card -->
+          <div class="card" id="tableCard" style="display:none; margin-bottom: 20px;">
+            <div class="card-header" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 20px;">
+              <span id="tableTitle">🔬 Bubble Details</span>
+              <div style="display: flex; gap: 4px; align-items: center;">
+                <button id="saveOverrideBtn" style="display:none; padding: 4px 10px; font-size: 11px; border-radius: 6px; background: #2563eb; color: white; border: none; cursor: pointer; font-weight: 600;">💾 Save Override</button>
+                <div style="display: flex; gap: 4px; background: var(--bg-input); padding: 2px; border-radius: var(--radius-sm);">
+                  <button class="image-tab active" id="btnShowBubbles" style="padding: 4px 8px; font-size: 11px;">Bubbles</button>
+                  <button class="image-tab" id="btnShowGrading" style="padding: 4px 8px; font-size: 11px; display: none;">Grading</button>
+                </div>
+              </div>
+            </div>
+            <div class="card-body" style="padding: 0;">
+              <!-- Bubbles Table -->
+              <div class="bubble-table-wrapper" id="bubblesTableWrapper">
+                <table class="bubble-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>State</th>
+                      <th>Fill %</th>
+                      <th>Conf.</th>
+                      <th>Review</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bubbleTableBody"></tbody>
+                </table>
+              </div>
+
+              <!-- Grading Table -->
+              <div class="bubble-table-wrapper" id="gradingTableWrapper" style="display: none;">
+                <table class="bubble-table">
+                  <thead>
+                    <tr>
+                      <th>Q#</th>
+                      <th>Marked</th>
+                      <th>Correct</th>
+                      <th>Status</th>
+                      <th>Override</th>
+                    </tr>
+                  </thead>
+                  <tbody id="gradingTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Error display -->
+          <div class="alert error" id="errorAlert"></div>
+        </div>
+
+        <!-- Right: Visualization, DB Viewer -->
+        <div class="right-panel">
+          <!-- Pipeline Visualization Card -->
+          <div class="card" style="margin-bottom: 20px;">
+            <div class="card-header">🖼️ Pipeline Visualization</div>
+            <div class="card-body">
+              <div class="image-tabs" id="imageTabs">
+                <button class="image-tab active" data-view="annotated">Annotated</button>
+                <button class="image-tab" data-view="preprocessed">Preprocessed</button>
+                <button class="image-tab" data-view="original">Original</button>
+              </div>
+
+              <div class="image-display" id="imageDisplay">
+                <div class="placeholder" id="imagePlaceholder">
+                  <div style="font-size: 48px; margin-bottom: 12px; opacity: 0.3;">🔬</div>
+                  <p>Upload an OMR sheet and run the pipeline<br>to see annotated results here.</p>
+                </div>
+                <img id="resultImage" style="display:none;" alt="Result">
+              </div>
+            </div>
+          </div>
+
+          <!-- Inline DB Viewer Panel -->
+          <div class="card" id="dbViewerPanel" style="display:none; margin-bottom: 20px;">
+            <div class="card-header" style="display:flex; align-items:center; justify-content:space-between;">
+              <span>📋 Database Records</span>
+              <button onclick="document.getElementById('dbViewerPanel').style.display='none'" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;">✕</button>
+            </div>
+            <div class="card-body">
+              <div style="display:flex; gap:8px; margin-bottom:12px;">
+                <select id="dbSessionSelector" style="flex:1; padding:6px 8px; border-radius:6px; border:1px solid var(--border); background:var(--bg-input); color:var(--text-primary); font-size:12px;"><option value="">Select a session...</option></select>
+                <button class="btn btn-secondary" id="dbLoadResultsBtn" style="padding:6px 10px; font-size:11px;">Load</button>
+              </div>
+              <div id="dbResultsTable" style="font-size:11px;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Bar for Page 3 -->
+      <div class="action-bar">
+        <button class="btn btn-secondary" id="btnScanAnother" style="width: auto; padding: 10px 20px;">← Scan Another Sheet</button>
+        <button class="btn btn-primary" id="btnStartNewSession" style="width: auto; padding: 10px 24px; background: var(--green); font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px;">
+          ➕ Start New Session
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Teacher Confirmation Modal ──────────────── -->
+    <div id="confirmModal" style="display:none; position:fixed; inset:0; z-index:1000; background:rgba(0,0,0,0.7); backdrop-filter:blur(4px); overflow-y:auto;">
+      <div style="max-width:600px; margin:40px auto; background:var(--bg-card); border-radius:var(--radius); border:1px solid var(--border); box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+        <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+          <span style="font-size:15px; font-weight:700;">✋ Teacher Review & Confirmation</span>
+          <button id="closeModalBtn" style="background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;">&times;</button>
+        </div>
+        <div style="padding:20px;">
+          <!-- USN & Version Confirmation -->
+          <div style="margin-bottom:16px; display:grid; grid-template-columns: 2fr 1fr; gap:12px;">
+            <div>
+              <label style="font-size:11px; color:var(--text-muted); display:block; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px; font-weight:700;">Student USN (Edit if OCR is wrong)</label>
+              <input type="text" id="modalUsnInput" style="width:100%; padding:10px 14px; border-radius:8px; border:2px solid var(--accent); background:var(--bg-input); color:var(--accent); font-family:monospace; font-size:18px; font-weight:bold; text-align:center; letter-spacing:2px;" placeholder="e.g. 4VV22IS009">
+            </div>
+            <div>
+              <label style="font-size:11px; color:var(--text-muted); display:block; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px; font-weight:700;">Exam Version</label>
+              <select id="modalVersionSelect" style="width:100%; padding:10px 8px; border-radius:8px; border:1px solid var(--border); background:var(--bg-input); color:var(--text-primary); font-size:13px; font-weight:bold; text-align:center; height: 46px;">
+                <option value="DEFAULT">Default</option>
+                <option value="A">Version A</option>
+                <option value="B">Version B</option>
+                <option value="C">Version C</option>
+                <option value="D">Version D</option>
+              </select>
+            </div>
+          </div>
+          <!-- Score Summary -->
+          <div id="modalScoreSummary" style="display:flex; gap:8px; margin-bottom:16px;"></div>
+          <!-- Per-question review table -->
+          <div style="font-size:11px; color:var(--text-muted); margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px; font-weight:700;">Per-Question Grading (Override if needed)</div>
+          <div style="max-height:300px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+            <table class="bubble-table" style="font-size:12px;">
+              <thead><tr><th>Q#</th><th>Marked</th><th>Correct</th><th>Status</th><th>Override</th></tr></thead>
+              <tbody id="modalGradingBody"></tbody>
+            </table>
+          </div>
+          <!-- Action buttons -->
+          <div style="display:flex; gap:10px; margin-top:20px;">
+            <button id="modalConfirmBtn" class="btn btn-primary" style="flex:2; background: var(--green); font-size:14px; padding:12px;">✅ Confirm & Approve</button>
+            <button id="modalCancelBtn" class="btn btn-secondary" style="flex:1; font-size:14px; padding:12px;">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const GATEWAY_URL = window.location.hostname.includes('github.io')
+      ? 'https://omrevaluation-2.onrender.com'
+      : window.location.origin;
+    const WEBSOCKET_BACKEND_URL = 'wss://omrevaluation-backend.onrender.com'; // Configure this to your production FastAPI backend URL for live webcam scanning
+
+    // Enforce authentication check at startup
+    const token = localStorage.getItem('session_token');
+    const userRole = localStorage.getItem('user_role');
+    const username = localStorage.getItem('username');
+
+    if (!token || (userRole !== 'faculty' && userRole !== 'admin')) {
+      localStorage.clear();
+      window.location.href = '/login';
+    }
+
+    // Intercept all fetch calls to add the Authorization header and handle 401s
+    const originalFetch = window.fetch;
+    window.fetch = async function (url, options = {}) {
+      if (token) {
+        options.headers = options.headers || {};
+        if (options.headers instanceof Headers) {
+          options.headers.set('Authorization', `Bearer ${token}`);
+        } else if (Array.isArray(options.headers)) {
+          const hasAuth = options.headers.some(h => h[0].toLowerCase() === 'authorization');
+          if (!hasAuth) {
+            options.headers.push(['Authorization', `Bearer ${token}`]);
+          }
+        } else {
+          if (!options.headers['Authorization'] && !options.headers['authorization']) {
+            options.headers['Authorization'] = `Bearer ${token}`;
+          }
+        }
+      }
+      const response = await originalFetch(url, options);
+      if (response.status === 401) {
+        localStorage.clear();
+        window.location.href = '/login';
+        // Return a never-resolving promise to prevent subsequent .then() or awaits from executing
+        // This stops "corrupted" error messages from rendering while the page redirects.
+        return new Promise(() => {});
+      }
+      return response;
+    };
+
+    // Helper to build authenticated WebSocket URLs
+    function getWebSocketUrl() {
+      return GATEWAY_URL.replace(/^http/, 'ws') + '/ws/evaluate?token=' + encodeURIComponent(token || '');
+    }
+
+    window._sessionInitialized = false;
+    window._resultSaved = true;
+    window.currentPage = 1;
+
+    function showPage(pageNumber) {
+      if (pageNumber === 2 && !window._sessionInitialized) {
+        alert("Please initialize the grading session first.");
+        return;
+      }
+      if (pageNumber === 3 && !window._sessionInitialized) {
+        alert("Please initialize the grading session first.");
+        return;
+      }
+
+      window.currentPage = pageNumber;
+      if (window.location.hash !== '#page' + pageNumber) {
+        window.location.hash = 'page' + pageNumber;
+      }
+
+      // Hide all pages, show active
+      document.querySelectorAll('.page-view').forEach(p => {
+        p.classList.remove('active');
+      });
+      const activePage = document.getElementById('pageView' + pageNumber);
+      if (activePage) activePage.classList.add('active');
+
+      // Update step indicator state
+      for (let i = 1; i <= 3; i++) {
+        const stepEl = document.getElementById('stepInd' + i);
+        if (!stepEl) continue;
+        stepEl.className = 'step';
+        const indicatorSpan = stepEl.querySelector('span');
+
+        if (i === pageNumber) {
+          stepEl.classList.add('active');
+          if (indicatorSpan) indicatorSpan.textContent = '●';
+        } else if (i < pageNumber) {
+          stepEl.classList.add('completed');
+          if (indicatorSpan) indicatorSpan.textContent = '✓';
+        } else {
+          if (indicatorSpan) indicatorSpan.textContent = '○';
+        }
+      }
+    }
+
+    window.navigateToStep = function(stepNumber) {
+      if (stepNumber === 1 || window._sessionInitialized) {
+        showPage(stepNumber);
+      }
+    };
+
+    function resetCaptureResults() {
+      const clearBtn = document.getElementById('clearBtn');
+      if (clearBtn) clearBtn.click();
+    }
+
+    // Hash change handler for browser back/forward buttons
+    window.addEventListener('hashchange', () => {
+      const match = window.location.hash.match(/^#page(\d+)$/);
+      if (match) {
+        const page = parseInt(match[1]);
+        if (page !== window.currentPage) {
+          if (page === 2 && !window._sessionInitialized) {
+            window.location.hash = 'page1';
+            return;
+          }
+          if (page === 3 && !window._sessionInitialized) {
+            window.location.hash = 'page1';
+            return;
+          }
+          showPage(page);
+        }
+      } else {
+        showPage(1);
+      }
+    });
+
+    // Initialize header navigation UI based on auth state
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('headerUsername').textContent = username || 'Faculty';
+      if (userRole === 'admin') {
+        document.getElementById('headerAdminLink').style.display = 'inline-flex';
+      }
+      document.getElementById('headerLogoutBtn').addEventListener('click', async () => {
+        try {
+          await fetch(`${GATEWAY_URL}/api/auth/logout`, {
+            method: 'POST'
+          });
+        } catch (_) {}
+        localStorage.clear();
+        window.location.href = '/login';
+      });
+
+      async function checkSessionLimitBeforeProceeding() {
+        const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+        try {
+          const countResp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}/pending-count`);
+          if (countResp.ok) {
+            const cData = await countResp.json();
+            if (cData.expected_students > 0 && cData.submitted_students >= cData.expected_students) {
+              alert(`This session limit has been reached (${cData.expected_students}/${cData.expected_students} students evaluated). If you need to evaluate more, please update the expected students count in session setup.`);
+              return false;
+            }
+          }
+        } catch (e) {
+          console.warn('Failed to verify session limit:', e);
+        }
+        return true;
+      }
+
+      // Redesign navigation wiring
+      document.getElementById('btnGoToCapture').addEventListener('click', async () => {
+        const allowed = await checkSessionLimitBeforeProceeding();
+        if (allowed) showPage(2);
+      });
+      document.getElementById('btnBackToSetup').addEventListener('click', () => {
+        showPage(1);
+      });
+
+      // "Scan Another" click handler
+      document.getElementById('btnScanAnother').addEventListener('click', async () => {
+        const allowed = await checkSessionLimitBeforeProceeding();
+        if (!allowed) return;
+        if (!window._resultSaved) {
+          // Show unsaved warning modal
+          document.getElementById('unsavedWarningModal').style.display = 'flex';
+        } else {
+          // Safe to navigate
+          showPage(2);
+          resetCaptureResults();
+        }
+      });
+
+      // "Start New Session" click handler
+      document.getElementById('btnStartNewSession').addEventListener('click', () => {
+        if (resultData && !window._resultSaved) {
+          const confirmLoss = confirm("Are you sure you want to start a new session? Any unsaved results in the current session will be lost unless submitted to DB.");
+          if (!confirmLoss) return;
+        }
+
+        // Unlock Step 1 inputs
+        document.getElementById('sessionIdInput').disabled = false;
+        document.getElementById('subjectInput').disabled = false;
+        document.getElementById('sectionInput').disabled = false;
+        document.getElementById('expectedStudentsInput').disabled = false;
+        document.getElementById('absentUsnsInput').disabled = false;
+        document.getElementById('rosterUsnsInput').disabled = false;
+        document.getElementById('useRosterOrderCheckbox').disabled = false;
+
+        // Reset Step 1 Init Button & Status
+        const initBtn = document.getElementById('initSessionBtn');
+        initBtn.disabled = false;
+        initBtn.textContent = '🚀 Initialize Session & Save Absentees';
+        const initStatus = document.getElementById('initSessionStatus');
+        if (initStatus) initStatus.textContent = '';
+
+        // Reset session state variables
+        window._sessionInitialized = false;
+        window._resultSaved = true;
+        window.batchResults = null;
+        resultData = null;
+
+        // Reset Step 2 navigation state
+        document.getElementById('btnGoToCapture').disabled = true;
+
+        // Reset upload zone & clear results
+        const clearBtn = document.getElementById('clearBtn');
+        if (clearBtn) clearBtn.click();
+
+        // Navigate back to Step 1 (Setup)
+        showPage(1);
+      });
+
+      // Unsaved warning buttons
+      document.getElementById('btnWarningSaveProceed').addEventListener('click', async () => {
+        document.getElementById('unsavedWarningModal').style.display = 'none';
+        const submitBtn = document.getElementById('submitDbBtn');
+        if (submitBtn && !submitBtn.disabled && submitBtn.style.display !== 'none') {
+          submitBtn.click();
+        }
+        const allowed = await checkSessionLimitBeforeProceeding();
+        if (allowed) {
+          showPage(2);
+          resetCaptureResults();
+        }
+      });
+
+      document.getElementById('btnWarningDiscardProceed').addEventListener('click', async () => {
+        document.getElementById('unsavedWarningModal').style.display = 'none';
+        window._resultSaved = true;
+        const allowed = await checkSessionLimitBeforeProceeding();
+        if (allowed) {
+          showPage(2);
+          resetCaptureResults();
+        }
+      });
+
+      // Show initial page on load
+      showPage(1);
+    });
+    
+    // Dynamically display the active IP/hostname in the header status bar
+    document.getElementById('apiUrl').textContent = window.location.host;
+    let selectedFile = null;
+    let selectedFiles = [];
+    let pendingCount = 0;
+    let resultData = null;
+
+    // ── Elements ──────────────────────────────────────────
+    const uploadZone   = document.getElementById('uploadZone');
+    const fileInput    = document.getElementById('fileInput');
+    const previewImg   = document.getElementById('previewImg');
+    const filePreview  = document.getElementById('filePreview');
+    const evaluateBtn  = document.getElementById('evaluateBtn');
+    const clearBtn     = document.getElementById('clearBtn');
+    const statsCard    = document.getElementById('statsCard');
+    const tableCard    = document.getElementById('tableCard');
+    const resultImage  = document.getElementById('resultImage');
+    const placeholder  = document.getElementById('imagePlaceholder');
+    const imageDisplay = document.getElementById('imageDisplay');
+    const errorAlert   = document.getElementById('errorAlert');
+    const reviewAlert  = document.getElementById('reviewAlert');
+
+    function showQualityErrorModal(title, detail) {
+      const modal = document.getElementById('qualityErrorModal');
+      const titleEl = document.getElementById('qualityErrorTitle');
+      const detailEl = document.getElementById('qualityErrorDetail');
+      if (titleEl) titleEl.textContent = title || 'Scan Quality Rejected';
+      if (detailEl) detailEl.textContent = detail || 'Please ensure the full OMR sheet is visible, in focus, and uncropped.';
+      if (modal) modal.style.display = 'flex';
+    }
+
+    // Answer Key & Grading Elements
+    const sessionIdInput     = document.getElementById('sessionIdInput');
+    const answerKeyInput     = document.getElementById('answerKeyInput');
+    const saveAnswerKeyBtn   = document.getElementById('saveAnswerKeyBtn');
+    const answerKeyStatus    = document.getElementById('answerKeyStatus');
+    const usnText            = document.getElementById('usnText');
+    
+    const scoreSection       = document.getElementById('scoreSection');
+    const scorePercent       = document.getElementById('scorePercent');
+    const scoreCorrect       = document.getElementById('scoreCorrect');
+    const scoreTotal         = document.getElementById('scoreTotal');
+    const scoreCorrectVal    = document.getElementById('scoreCorrectVal');
+    const scoreIncorrectVal  = document.getElementById('scoreIncorrectVal');
+    const scoreUnansweredVal = document.getElementById('scoreUnansweredVal');
+    const scoreMultiVal      = document.getElementById('scoreMultiVal');
+
+    // Tabs
+    const btnShowBubbles      = document.getElementById('btnShowBubbles');
+    const btnShowGrading      = document.getElementById('btnShowGrading');
+    const bubblesTableWrapper = document.getElementById('bubblesTableWrapper');
+    const gradingTableWrapper = document.getElementById('gradingTableWrapper');
+    const gradingTableBody    = document.getElementById('gradingTableBody');
+    const tableTitle          = document.getElementById('tableTitle');
+
+    // ── Upload handling ───────────────────────────────────
+    uploadZone.addEventListener('click', () => fileInput.click());
+    uploadZone.addEventListener('dragover', e => {
+      e.preventDefault();
+      uploadZone.classList.add('drag-over');
+    });
+    uploadZone.addEventListener('dragleave', () => {
+      uploadZone.classList.remove('drag-over');
+    });
+    uploadZone.addEventListener('drop', e => {
+      e.preventDefault();
+      uploadZone.classList.remove('drag-over');
+      if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length) handleFiles(fileInput.files);
+    });
+
+    function handleFiles(files) {
+      if (!files.length) return;
+      
+      const fileList = Array.from(files);
+      // Validate all files
+      for (const file of fileList) {
+        if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+          showError('Please upload image files (JPEG/PNG) or a PDF.');
+          return;
+        }
+        if (file.size > 100 * 1024 * 1024) {
+          showError('File too large. Maximum size is 100 MB.');
+          return;
+        }
+      }
+
+      selectedFiles = fileList;
+      selectedFile = fileList[0]; // for backward compatibility where single operations expect it
+      
+      uploadZone.classList.add('has-file');
+      evaluateBtn.disabled = false;
+      clearBtn.style.display = 'block';
+
+      // Hide default icons
+      document.querySelector('.upload-icon').style.display = 'none';
+      filePreview.style.display = 'block';
+      const pImg = document.getElementById('previewImg');
+      const pPdf = document.getElementById('pdfPreview');
+
+      if (selectedFiles.length === 1) {
+        const file = selectedFiles[0];
+        document.querySelector('.upload-title').textContent = file.name;
+        document.querySelector('.upload-hint').textContent = `${(file.size / 1024 / 1024).toFixed(2)} MB · ${file.type}`;
+        
+        if (file.type === 'application/pdf') {
+          pImg.style.display = 'none';
+          pPdf.style.display = 'block';
+          pPdf.textContent = '📑 PDF Selected (Pages will be extracted)';
+        } else {
+          pPdf.style.display = 'none';
+          pImg.style.display = 'block';
+          const reader = new FileReader();
+          reader.onload = e => {
+            pImg.src = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        }
+      } else {
+        // Multiple files
+        document.querySelector('.upload-title').textContent = `${selectedFiles.length} files selected`;
+        const totalSize = selectedFiles.reduce((acc, f) => acc + f.size, 0);
+        document.querySelector('.upload-hint').textContent = `${(totalSize / 1024 / 1024).toFixed(2)} MB total`;
+        
+        pImg.style.display = 'none';
+        pPdf.style.display = 'block';
+        pPdf.textContent = `📑 ${selectedFiles.length} OMR sheets selected for batch evaluation`;
+      }
+      hideError();
+    }
+
+    // ── Multi-version Answer Key State ─────────────────────
+    window._answerKeysByVersion = { 'DEFAULT': '', 'A': '', 'B': '', 'C': '', 'D': '' };
+    let currentAnswerKeyVersion = 'DEFAULT';
+
+    const answerKeyVersionTabs = document.getElementById('answerKeyVersionTabs');
+    if (answerKeyVersionTabs) {
+      answerKeyVersionTabs.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const newVer = e.target.dataset.ver || 'DEFAULT';
+          if (newVer === currentAnswerKeyVersion) return;
+
+          // Save current textarea draft
+          window._answerKeysByVersion[currentAnswerKeyVersion] = answerKeyInput.value;
+
+          currentAnswerKeyVersion = newVer;
+
+          // Update tab active state
+          answerKeyVersionTabs.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+          e.target.classList.add('active');
+
+          // Update labels
+          const verLabelText = currentAnswerKeyVersion === 'DEFAULT' ? 'Default / Single' : `Version ${currentAnswerKeyVersion}`;
+          document.getElementById('activeVersionLabel').textContent = verLabelText;
+          document.getElementById('btnVersionLabel').textContent = currentAnswerKeyVersion === 'DEFAULT' ? 'Default' : verLabelText;
+
+          // Load text draft for new version
+          answerKeyInput.value = window._answerKeysByVersion[currentAnswerKeyVersion] || '';
+          answerKeyStatus.textContent = '';
+        });
+      });
+    }
+
+    async function refreshConfiguredVersionBadges(sessionId) {
+      const badgesContainer = document.getElementById('versionBadgesContainer');
+      if (!badgesContainer || !sessionId) return;
+      try {
+        const resp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}/versions`);
+        if (resp.ok) {
+          const data = await resp.json();
+          const savedVers = (data.rows || []).map(r => r.version);
+          if (savedVers.length > 0) {
+            badgesContainer.innerHTML = 'Saved: ' + savedVers.map(v => `<span style="background:var(--accent); color:white; padding:2px 6px; border-radius:10px; font-size:10px; margin-left:4px;">${v}</span>`).join('');
+          } else {
+            badgesContainer.innerHTML = '';
+          }
+        }
+      } catch(e) {
+        console.warn('Failed to fetch configured version badges:', e);
+      }
+    }
+
+    // ── Save Answer Key ───────────────────────────────────
+    saveAnswerKeyBtn.addEventListener('click', async () => {
+      const sessionId = sessionIdInput.value.trim() || 'default';
+      const rawKey = answerKeyInput.value;
+      
+      // Parse answer key
+      const answers = {};
+      const lines = rawKey.split('\n');
+      lines.forEach(line => {
+        const parts = line.split(':');
+        if (parts.length === 2) {
+          const qNum = parseInt(parts[0].trim());
+          const ans = parts[1].trim().toUpperCase();
+          if (!isNaN(qNum) && ans) {
+            answers[qNum] = ans;
+          }
+        } else {
+          // Alternative comma separated list or space separated
+          const items = line.split(/[ ,]+/);
+          items.forEach(item => {
+            const subparts = item.split(':');
+            if (subparts.length === 2) {
+              const qNum = parseInt(subparts[0].trim());
+              const ans = subparts[1].trim().toUpperCase();
+              if (!isNaN(qNum) && ans) {
+                answers[qNum] = ans;
+              }
+            }
+          });
+        }
+      });
+
+      if (Object.keys(answers).length === 0) {
+        answerKeyStatus.textContent = '❌ Invalid format. Use: "1:A"';
+        answerKeyStatus.style.color = 'var(--red)';
+        return;
+      }
+
+      saveAnswerKeyBtn.disabled = true;
+      answerKeyStatus.textContent = `Saving answer key for ${currentAnswerKeyVersion}...`;
+      answerKeyStatus.style.color = 'var(--text-muted)';
+
+      try {
+        // 1. Save to FastAPI memory store
+        const resp = await fetch(`${GATEWAY_URL}/answer-key`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: sessionId, version: currentAnswerKeyVersion, answers })
+        });
+        if (!resp.ok) throw new Error(`FastAPI return HTTP ${resp.status}`);
+        const data = await resp.json();
+
+        // 2. Persist to PostgreSQL database via gateway
+        try {
+          await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}/versions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ version: currentAnswerKeyVersion, answers })
+          });
+        } catch(e) { console.warn('Gateway DB version persist error:', e); }
+
+        window._answerKeysByVersion[currentAnswerKeyVersion] = rawKey;
+        await refreshConfiguredVersionBadges(sessionId);
+
+        answerKeyStatus.textContent = `✅ Saved ${data.total_questions} questions for session "${sessionId}" [${data.version || currentAnswerKeyVersion}]`;
+        answerKeyStatus.style.color = 'var(--green)';
+      } catch (err) {
+        answerKeyStatus.textContent = `❌ Error: ${err.message}`;
+        answerKeyStatus.style.color = 'var(--red)';
+      } finally {
+        saveAnswerKeyBtn.disabled = false;
+      }
+    });
+
+    // ── Clear ─────────────────────────────────────────────
+    clearBtn.addEventListener('click', () => {
+      selectedFile = null;
+      resultData = null;
+      window.batchResults = null;
+      fileInput.value = '';
+      uploadZone.classList.remove('has-file');
+      evaluateBtn.disabled = true;
+      clearBtn.style.display = 'none';
+      const studentSheetBtn = document.getElementById('downloadStudentSheetPdfBtn');
+      if (studentSheetBtn) studentSheetBtn.style.display = 'none';
+      filePreview.style.display = 'none';
+      document.querySelector('.upload-icon').style.display = '';
+      document.querySelector('.upload-title').style.display = 'block';
+      document.querySelector('.upload-hint').style.display = 'block';
+      statsCard.style.display = 'none';
+      tableCard.style.display = 'none';
+      resultImage.style.display = 'none';
+      placeholder.style.display = '';
+      reviewAlert.classList.remove('show');
+      scoreSection.style.display = 'none';
+      btnShowGrading.style.display = 'none';
+      document.getElementById('submitDbBtn').disabled = true;
+      document.getElementById('dbStatus').textContent = '';
+      document.getElementById('batchNavigatorContainer').style.display = 'none';
+      document.getElementById('batchProgressSection').style.display = 'none';
+      document.getElementById('pageCountAlert').style.display = 'none';
+      showBubblesTab();
+      hideError();
+    });
+
+    // ── Evaluate ──────────────────────────────────────────
+    // Pending Submissions state management helpers
+    async function fetchPendingCount() {
+      const sessionId = sessionIdInput.value.trim() || 'default';
+      try {
+        const resp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}/pending-count`);
+        if (resp.ok) {
+          const data = await resp.json();
+          pendingCount = data.pending_students;
+          drawPendingBanner();
+        }
+      } catch (err) {
+        console.error("Error fetching pending count:", err);
+      }
+    }
+
+    function drawPendingBanner() {
+      const banner = document.getElementById('pendingBanner');
+      const text = document.getElementById('pendingCountText');
+      if (pendingCount > 0) {
+        text.textContent = pendingCount;
+        banner.style.display = 'flex';
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+
+    // ── Evaluate ──────────────────────────────────────────
+    evaluateBtn.addEventListener('click', async () => {
+      if (!selectedFiles.length) return;
+
+      const isBatch = selectedFiles.length > 1 || selectedFiles[0].type === 'application/pdf';
+      const sessionId = sessionIdInput.value.trim() || 'default';
+
+      evaluateBtn.disabled = true;
+      evaluateBtn.innerHTML = '<div class="spinner" style="width:18px;height:18px;border-width:2px;margin:0 8px 0 0;"></div> Processing…';
+      hideError();
+
+      // Show loading overlay
+      const overlay = document.createElement('div');
+      overlay.className = 'loading-overlay';
+      overlay.innerHTML = '<div class="spinner"></div><div class="loading-text">Running AI pipeline…</div>';
+      imageDisplay.style.position = 'relative';
+      imageDisplay.appendChild(overlay);
+
+      try {
+        if (!isBatch) {
+          // Standard single image flow
+          const formData = new FormData();
+          formData.append('file', selectedFiles[0]);
+          formData.append('session_id', sessionIdInput.value.trim() || 'default');
+          formData.append('version', document.getElementById('scanVersionSelect').value || 'DEFAULT');
+          formData.append('questions_per_column', '15');
+          formData.append('num_columns', '2');
+          formData.append('options', 'ABCD');
+
+          const resp = await fetch(`${GATEWAY_URL}/debug/evaluate`, { method: 'POST', body: formData });
+          if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${resp.status}`);
+          }
+          resultData = await resp.json();
+          window.batchResults = null; // Reset batch
+          
+          // Fetch next roster USN if Match by Scan Order is enabled
+          const useRosterOrder = document.getElementById('useRosterOrderCheckbox').checked;
+          if (useRosterOrder) {
+            try {
+              const nextUsn = await getNextRosterUsnFallback(sessionId);
+              if (nextUsn) {
+                resultData.usn = nextUsn;
+                document.getElementById('usnInput').value = nextUsn;
+                document.getElementById('modalUsnInput').value = nextUsn;
+              }
+            } catch(e) { console.warn(e); }
+          }
+          
+          renderResults(resultData);
+          
+          // Increment local pending count and draw banner
+          pendingCount++;
+          drawPendingBanner();
+
+          // Cleanup loading state
+          evaluateBtn.disabled = false;
+          evaluateBtn.innerHTML = '🔍 Run Evaluation Pipeline';
+          overlay.remove();
+        } else {
+          // Async Batch / PDF flow
+          document.getElementById('batchProgressSection').style.display = 'block';
+          const statusText = document.getElementById('batchProgressStatus');
+          const progressPct = document.getElementById('batchProgressPct');
+          const progressBar = document.getElementById('batchProgressBar');
+          const progressDetail = document.getElementById('batchProgressDetail');
+
+          statusText.textContent = 'Uploading files...';
+          progressPct.textContent = '0%';
+          progressBar.style.width = '0%';
+          progressDetail.textContent = `Uploading ${selectedFiles.length} file(s) to system`;
+
+          const formData = new FormData();
+          for (const f of selectedFiles) {
+            formData.append('files', f);
+          }
+          formData.append('session_id', sessionIdInput.value.trim() || 'default');
+          formData.append('version', document.getElementById('scanVersionSelect').value || 'DEFAULT');
+          formData.append('questions_per_column', '15');
+          formData.append('num_columns', '2');
+          formData.append('options', 'ABCD');
+
+          const uploadResp = await fetch(`${GATEWAY_URL}/api/v1/evaluate`, {
+            method: 'POST',
+            body: formData
+          });
+
+          if (!uploadResp.ok) {
+            const err = await uploadResp.json().catch(() => ({}));
+            throw new Error(err.error || `HTTP ${uploadResp.status}`);
+          }
+
+          const initData = await uploadResp.json();
+          const taskId = initData.task_id;
+          statusText.textContent = 'Queued in background...';
+          progressDetail.textContent = `Task ID: ${taskId}`;
+
+          // Start polling
+          const pollInterval = setInterval(async () => {
+            try {
+              const pollResp = await fetch(`${GATEWAY_URL}/api/v1/tasks/${taskId}`);
+              if (!pollResp.ok) return;
+
+              const task = await pollResp.json();
+              if (task.status === 'processing' || task.status === 'queued') {
+                statusText.textContent = 'Processing sheets...';
+                progressPct.textContent = `${task.progress_pct}%`;
+                progressBar.style.width = `${task.progress_pct}%`;
+                progressDetail.textContent = `Completed ${task.progress} sheets`;
+              } else if (task.status === 'completed') {
+                clearInterval(pollInterval);
+                statusText.textContent = 'Completed!';
+                progressPct.textContent = '100%';
+                progressBar.style.width = '100%';
+                progressDetail.textContent = `Successfully processed all ${task.total} sheets`;
+
+                evaluateBtn.disabled = false;
+                evaluateBtn.innerHTML = '🔍 Run Evaluation Pipeline';
+                overlay.remove();
+
+                if (task.results && task.results.length > 0) {
+                  window.batchResults = task.results;
+                  resultData = task.results[0]; // populate first sheet in visual preview
+                  renderResults(resultData);
+                  setupBatchNavigator();
+
+                  // Page Count Validation
+                  const expectedCount = parseInt(document.getElementById('expectedStudentsInput').value) || 0;
+                  const absentees = document.getElementById('absentUsnsInput').value.split(',').map(s=>s.trim()).filter(Boolean);
+                  const targetCount = expectedCount - absentees.length;
+                  
+                  const pageCountAlert = document.getElementById('pageCountAlert');
+                  if (task.results.length !== targetCount) {
+                    document.getElementById('pageCountAlertMsg').textContent = `Expected ${targetCount} sheets (${expectedCount} students - ${absentees.length} absent), but processed ${task.results.length} pages!`;
+                    pageCountAlert.style.display = 'block';
+                  } else {
+                    pageCountAlert.style.display = 'none';
+                  }
+                  
+                  // Update pending count
+                  await fetchPendingCount();
+                } else {
+                  showError('Batch completed but no results were returned.');
+                }
+              } else if (task.status === 'failed') {
+                clearInterval(pollInterval);
+                throw new Error(task.error || 'Background task failed');
+              }
+            } catch (pollErr) {
+              clearInterval(pollInterval);
+              showError(`Polling error: ${pollErr.message}`);
+              evaluateBtn.disabled = false;
+              evaluateBtn.innerHTML = '🔍 Run Evaluation Pipeline';
+              overlay.remove();
+            }
+          }, 1500);
+
+        }
+      } catch (err) {
+        showError(`Pipeline error: ${err.message}`);
+        showQualityErrorModal('Scan Quality Rejected', err.message);
+        evaluateBtn.disabled = false;
+        evaluateBtn.innerHTML = '🔍 Run Evaluation Pipeline';
+        overlay.remove();
+      }
+    });
+
+    // ── Tabs Toggling ─────────────────────────────────────
+    btnShowBubbles.addEventListener('click', showBubblesTab);
+    btnShowGrading.addEventListener('click', showGradingTab);
+
+    function showBubblesTab() {
+      btnShowBubbles.classList.add('active');
+      btnShowGrading.classList.remove('active');
+      bubblesTableWrapper.style.display = 'block';
+      gradingTableWrapper.style.display = 'none';
+      tableTitle.textContent = '🔬 Bubble Details';
+    }
+
+    function showGradingTab() {
+      btnShowBubbles.classList.remove('active');
+      btnShowGrading.classList.add('active');
+      bubblesTableWrapper.style.display = 'none';
+      gradingTableWrapper.style.display = 'block';
+      tableTitle.textContent = '🔑 Grading Report';
+    }
+
+    function updateScoreSummary() {
+      if (!resultData || !resultData.score_report) return;
+      const report = resultData.score_report;
+      
+      let correct = 0;
+      let incorrect = 0;
+      let unanswered = 0;
+      let multiple_marked = 0;
+      let ambiguous = 0;
+      
+      report.per_question.forEach(q => {
+        if (q.status === 'correct') correct++;
+        else if (q.status === 'incorrect') incorrect++;
+        else if (q.status === 'unanswered') unanswered++;
+        else if (q.status === 'multiple_marked') multiple_marked++;
+        else if (q.status === 'ambiguous') ambiguous++;
+      });
+      
+      const total = report.total_questions;
+      const scorePct = total > 0 ? ((correct / total) * 100) : 0;
+      
+      scorePercent.textContent = `${scorePct.toFixed(2)}%`;
+      if (scorePct >= 75) {
+        scorePercent.style.color = 'var(--green)';
+      } else if (scorePct >= 40) {
+        scorePercent.style.color = 'var(--amber)';
+      } else {
+        scorePercent.style.color = 'var(--red)';
+      }
+      
+      scoreCorrect.textContent = correct;
+      scoreTotal.textContent = total;
+      scoreCorrectVal.textContent = correct;
+      scoreIncorrectVal.textContent = incorrect;
+      scoreUnansweredVal.textContent = unanswered;
+      scoreMultiVal.textContent = multiple_marked;
+    }
+
+    // recalculateReportScores — recalculate scores inside report model and update UI dynamically
+    function recalculateReportScores(report) {
+      if (!report || !report.per_question) return;
+      let correct = 0, incorrect = 0, unanswered = 0, multiple_marked = 0, ambiguous = 0;
+      report.per_question.forEach(q => {
+        if (q.status === 'correct') correct++;
+        else if (q.status === 'incorrect') incorrect++;
+        else if (q.status === 'unanswered') unanswered++;
+        else if (q.status === 'multiple_marked') multiple_marked++;
+        else if (q.status === 'ambiguous') ambiguous++;
+      });
+      const total = report.total_questions || report.per_question.length;
+      report.correct = correct;
+      report.incorrect = incorrect;
+      report.unanswered = unanswered;
+      report.multiple_marked = multiple_marked;
+      report.ambiguous = ambiguous;
+      report.score_percent = total > 0 ? parseFloat(((correct / total) * 100).toFixed(2)) : 0;
+      
+      // Update UI displays
+      scorePercent.textContent = `${report.score_percent.toFixed(2)}%`;
+      scorePercent.style.color = report.score_percent >= 75 ? 'var(--green)' : report.score_percent >= 40 ? 'var(--amber)' : 'var(--red)';
+      scoreCorrect.textContent = correct;
+      scoreTotal.textContent = total;
+      scoreCorrectVal.textContent = correct;
+      scoreIncorrectVal.textContent = incorrect;
+      scoreUnansweredVal.textContent = unanswered;
+      scoreMultiVal.textContent = multiple_marked;
+      
+      // Update HUD if visible
+      if (hudScore) {
+        hudScore.textContent = report.score_percent.toFixed(1) + '%';
+        hudScore.style.color = report.score_percent >= 40 ? '#4ade80' : '#f87171';
+        hudCorrect.textContent = correct + ' / ' + total;
+        hudIncorrect.textContent = incorrect;
+      }
+
+      // Update the batch navigator option text if in batch mode
+      if (window.batchResults && window.batchResults.length > 0) {
+        const select = document.getElementById('batchSheetSelect');
+        const idx = window.batchResults.indexOf(resultData);
+        if (idx !== -1 && select.options[idx]) {
+          const usn = resultData.usn || 'UNKNOWN';
+          select.options[idx].textContent = `Sheet ${idx + 1}: USN ${usn} (Score: ${report.score_percent.toFixed(1)}%)`;
+        }
+      }
+    }
+
+    // setupBatchNavigator — initializes page navigator selector when a PDF/multiple JPEGs complete
+    function setupBatchNavigator(activeIdx = 0) {
+      const container = document.getElementById('batchNavigatorContainer');
+      const select = document.getElementById('batchSheetSelect');
+      const badge = document.getElementById('batchCountBadge');
+
+      const resultsNavCard = document.getElementById('resultsBatchNavCard');
+      const resultsSelect = document.getElementById('resultsBatchSheetSelect');
+      const resultsBadge = document.getElementById('resultsBatchBadge');
+      const btnPrev = document.getElementById('btnPrevBatchSheet');
+      const btnNext = document.getElementById('btnNextBatchSheet');
+      
+      if (window.batchResults && window.batchResults.length > 0) {
+        container.style.display = 'block';
+        if (resultsNavCard) resultsNavCard.style.display = 'block';
+        
+        const total = window.batchResults.length;
+        badge.textContent = `${total} sheets`;
+        if (resultsBadge) resultsBadge.textContent = `${activeIdx + 1} / ${total} Sheets`;
+        
+        select.innerHTML = '';
+        if (resultsSelect) resultsSelect.innerHTML = '';
+
+        window.batchResults.forEach((res, idx) => {
+          const score = res.score_report ? `${res.score_report.score_percent.toFixed(1)}%` : '--';
+          const usn = res.usn || 'UNKNOWN';
+          const label = `Sheet ${idx + 1}: USN ${usn} (Score: ${score})`;
+
+          const opt1 = document.createElement('option');
+          opt1.value = idx;
+          opt1.textContent = label;
+          if (idx === activeIdx) opt1.selected = true;
+          select.appendChild(opt1);
+
+          if (resultsSelect) {
+            const opt2 = document.createElement('option');
+            opt2.value = idx;
+            opt2.textContent = label;
+            if (idx === activeIdx) opt2.selected = true;
+            resultsSelect.appendChild(opt2);
+          }
+        });
+        
+        const selectSheetHandler = (idx) => {
+          if (idx < 0 || idx >= total) return;
+          resultData = window.batchResults[idx];
+          select.value = idx;
+          if (resultsSelect) resultsSelect.value = idx;
+          if (resultsBadge) resultsBadge.textContent = `${idx + 1} / ${total} Sheets`;
+          renderResults(resultData);
+        };
+
+        select.onchange = (e) => selectSheetHandler(parseInt(e.target.value));
+        if (resultsSelect) resultsSelect.onchange = (e) => selectSheetHandler(parseInt(e.target.value));
+        
+        if (btnPrev) {
+          btnPrev.onclick = () => {
+            const currentIdx = parseInt(resultsSelect ? resultsSelect.value : select.value) || 0;
+            if (currentIdx > 0) selectSheetHandler(currentIdx - 1);
+          };
+        }
+        if (btnNext) {
+          btnNext.onclick = () => {
+            const currentIdx = parseInt(resultsSelect ? resultsSelect.value : select.value) || 0;
+            if (currentIdx < total - 1) selectSheetHandler(currentIdx + 1);
+          };
+        }
+      } else {
+        container.style.display = 'none';
+        if (resultsNavCard) resultsNavCard.style.display = 'none';
+      }
+    }
+
+    // bindFreezeBarButtons — rebind Confirm & Save and Re-scan after dynamic HTML replacement
+    function bindFreezeBarButtons() {
+      const confirmBtn2 = document.getElementById('webcamConfirmSaveBtn');
+      const rescanBtn2  = document.getElementById('webcamRescanBtn');
+      if (confirmBtn2) confirmBtn2.addEventListener('click', confirmSaveHandler);
+      if (rescanBtn2)  rescanBtn2.addEventListener('click',  rescanHandler);
+    }
+
+    // Named WS handlers so Scan Next can pass them to a new WebSocket
+    async function getNextRosterUsnFallback(sessionId) {
+      try {
+        const resp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}/next-usn`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.next_usn) {
+            return data.next_usn;
+          }
+        }
+      } catch (e) {
+        console.warn('Server next-usn fetch failed, using client-side fallback:', e);
+      }
+      try {
+        const rosterStr = document.getElementById('rosterUsnsInput').value;
+        const absenteesStr = document.getElementById('absentUsnsInput').value;
+        const roster = rosterStr.split(/[\n,\t\r]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+        const absentees = absenteesStr.split(/[\n,\t\r]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+        const activeRoster = roster.filter(u => !absentees.includes(u));
+        if (activeRoster.length === 0) return null;
+        let savedCount = 0;
+        try {
+          const countResp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}/pending-count`);
+          if (countResp.ok) {
+            const cData = await countResp.json();
+            savedCount = cData.submitted_students || 0;
+          }
+        } catch(e) {}
+        if (savedCount < activeRoster.length) {
+          return activeRoster[savedCount];
+        }
+      } catch(e) {
+        console.warn('Client-side fallback failed:', e);
+      }
+      return null;
+    }
+
+    function wsMessageHandler(event) {
+      try {
+        const data = JSON.parse(event.data);
+        window._lastReceivedFrame = data;
+        
+        // Backpressure control: unblock loop to send next frame
+        readyForNextFrame = true;
+        
+        // Dynamically update document mask guide border and status text based on alignment
+        const guide = document.getElementById('webcamScanGuide');
+        const guideText = document.getElementById('scannerGuideText');
+        if (data.aligned) {
+          alignedFramesCount++;
+          if (guide) {
+            guide.style.borderColor = '#22c55e'; // solid green
+            guide.style.borderStyle = 'solid';
+            guide.style.boxShadow = '0 0 15px rgba(34, 197, 94, 0.4)';
+          }
+          if (guideText) {
+            guideText.textContent = `Sheet Aligned — Processing...`;
+            guideText.style.color = '#4ade80';
+            guideText.style.borderColor = 'rgba(34, 197, 94, 0.3)';
+          }
+        } else {
+          alignedFramesCount = 0; // Reset counter if alignment is lost
+          if (guide) {
+            guide.style.borderColor = 'rgba(255, 255, 255, 0.5)'; // dashed white
+            guide.style.borderStyle = 'dashed';
+            guide.style.boxShadow = 'none';
+          }
+          if (guideText) {
+            guideText.textContent = 'Align OMR sheet inside frame';
+            guideText.style.color = '#ffffff';
+            guideText.style.borderColor = 'rgba(255, 255, 255, 0.1)';
+          }
+        }
+
+        if (data.aligned && alignedFramesCount >= 1 && data.filled_count > 0 && !window._webcamFrozen) {
+          const sessionId = sessionIdInput.value.trim() || 'default';
+          window._webcamFrozen = true;
+          window._frozenResult = data;
+          resultData = data;
+          stopScanning();
+          if (ws) { ws.close(); ws = null; }
+          document.getElementById('webcamFreezeBar').style.display = 'block';
+          document.getElementById('webcamScanGuide').style.display = 'none';
+          webcamStatus.textContent = '✅ Scan Frozen.';
+          webcamStatus.style.color = 'var(--green)';
+          if (data.annotated_image_b64) {
+            webcamVideo.style.display = 'none';
+            webcamRenderImage.src = 'data:image/jpeg;base64,' + data.annotated_image_b64;
+            webcamRenderImage.style.display = 'block';
+          }
+          
+          const useRosterOrder = document.getElementById('useRosterOrderCheckbox').checked;
+          if (useRosterOrder) {
+            getNextRosterUsnFallback(sessionId)
+              .then(nextUsn => {
+                if (nextUsn) {
+                  resultData.usn = nextUsn;
+                  document.getElementById('usnInput').value = nextUsn;
+                  document.getElementById('modalUsnInput').value = nextUsn;
+                }
+                updateHudCard(resultData);
+                renderResults(resultData);
+              })
+              .catch(e => {
+                console.warn(e);
+                updateHudCard(resultData);
+                renderResults(resultData);
+              });
+          } else {
+            updateHudCard(resultData);
+            renderResults(resultData);
+          }
+          return;
+        }
+
+    function updateHudCard(data) {
+      hudUsn.textContent = data.usn || 'UNKNOWN';
+      const hudRes = document.getElementById('hudResolution');
+      if (hudRes) hudRes.textContent = data.image_resolution || '640x480';
+      const hudWarp = document.getElementById('hudWarpStatus');
+      if (hudWarp) {
+        hudWarp.textContent = data.is_warped ? '✅ Warped' : '⚠️ Unwarped';
+        hudWarp.style.color = data.is_warped ? '#4ade80' : '#fbbf24';
+      }
+      if (data.score_report) {
+        hudScore.textContent = data.score_report.score_percent.toFixed(1) + '%';
+        hudScore.style.color = data.score_report.score_percent >= 40.0 ? '#4ade80' : '#f87171';
+        hudCorrect.textContent = data.score_report.correct + ' / ' + data.score_report.total_questions;
+        hudIncorrect.textContent = data.score_report.incorrect;
+        const hasReview = data.score_report.incorrect > 0 || data.score_report.unanswered > 0;
+        hudReviewStatus.textContent = hasReview ? '⚠️ REVIEW REQUIRED' : '🟢 STATUS: OK';
+        hudReviewStatus.style.background = hasReview ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)';
+        hudReviewStatus.style.color = hasReview ? '#f87171' : '#4ade80';
+        hudReviewStatus.style.borderColor = hasReview ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.2)';
+      }
+      webcamHudCard.style.display = 'block';
+    }
+      } catch(e) { console.error('WS parse error', e); }
+    }
+    function wsErrorHandler(err) {
+      if (!window._webcamFrozen) {
+        webcamStatus.textContent = '❌ Connection error.';
+        webcamStatus.style.color = 'var(--red)';
+      }
+    }
+    function wsCloseHandler() {
+      if (!window._webcamFrozen) {
+        webcamStatus.textContent = 'Tunnel closed.';
+        webcamStatus.style.color = 'var(--text-muted)';
+        stopScanning();
+      }
+    }
+
+
+    function renderResults(data) {
+      window._resultSaved = false;
+      showPage(3);
+      const studentSheetBtn = document.getElementById('downloadStudentSheetPdfBtn');
+      if (studentSheetBtn) studentSheetBtn.style.display = 'flex';
+      // Stats
+      document.getElementById('filledCount').textContent = data.filled_count;
+      document.getElementById('emptyCount').textContent = data.empty_count;
+      document.getElementById('ambigCount').textContent = data.ambiguous_count;
+      document.getElementById('processingTime').textContent = data.processing_time_ms;
+      document.getElementById('totalDetections').textContent = data.total_detections;
+      
+      const resEl = document.getElementById('imageResolution');
+      if (resEl) resEl.textContent = data.image_resolution || 'N/A';
+
+      const warpEl = document.getElementById('warpStatus');
+      if (warpEl) {
+        if (data.is_warped) {
+          warpEl.textContent = '✅ Warped (800x1100)';
+          warpEl.style.color = 'var(--green)';
+        } else {
+          warpEl.textContent = '⚠️ Unwarped';
+          warpEl.style.color = 'var(--amber)';
+        }
+      }
+      
+      // Populate USN
+      const usnInput = document.getElementById('usnInput');
+      if (data.usn && data.usn !== 'UNKNOWN') {
+        usnInput.value = data.usn;
+      } else {
+        usnInput.value = '';
+      }
+      
+      // Keep resultData in sync if user types
+      usnInput.addEventListener('input', (e) => {
+        if (resultData) resultData.usn = e.target.value.trim().toUpperCase() || 'UNKNOWN';
+      });
+
+      statsCard.style.display = '';
+
+      if (data.needs_manual_review) {
+        reviewAlert.classList.add('show');
+      } else {
+        reviewAlert.classList.remove('show');
+      }
+
+       // Enable review & submit buttons
+      document.getElementById('reviewConfirmBtn').disabled = false;
+      document.getElementById('submitDbBtn').style.display = '';
+      document.getElementById('submitDbBtn').disabled = false;
+      document.getElementById('confirmationBadge').style.display = 'none';
+      document.getElementById('dbStatus').textContent = '';
+      window._teacherConfirmed = false;
+      
+      // Populate Grading
+      if (data.score_report) {
+        const report = data.score_report;
+        
+        updateScoreSummary();
+        
+        scoreSection.style.display = 'block';
+        btnShowGrading.style.display = 'block';
+        showGradingTab(); // Auto-show the grading table and override dropdowns
+        
+        // Fill Grading Table with rich override dropdowns
+        window._overrides = {};
+        document.getElementById('saveOverrideBtn').style.display = 'none';
+        gradingTableBody.innerHTML = '';
+        
+        (report.per_question || []).forEach(q => {
+          const tr = document.createElement('tr');
+          const markedText = q.marked_options && q.marked_options.length > 0 ? q.marked_options.join(', ') : '—';
+          const correctText = q.correct_option || '—';
+          
+          let statusChipClass = 'empty';
+          if (q.status === 'correct') statusChipClass = 'filled';
+          else if (q.status === 'incorrect' || q.status === 'multiple_marked' || q.status === 'ambiguous') statusChipClass = 'ambiguous';
+          
+          // Build contextual override options based on current status
+          let overrideOptions = '';
+          if (q.status === 'multiple_marked') {
+            overrideOptions = `
+              <option value="default" selected>Override...</option>
+              <option value="correct">✅ Grant Mark (correct)</option>
+              <option value="incorrect">❌ Mark as Incorrect</option>
+              <option value="unanswered">⬜ Mark Unanswered</option>`;
+          } else if (q.status === 'unanswered') {
+            overrideOptions = `
+              <option value="default" selected>Override...</option>
+              <option value="correct">✅ Mark as Correct</option>
+              <option value="incorrect">❌ Mark as Incorrect</option>`;
+          } else if (q.status === 'incorrect') {
+            overrideOptions = `
+              <option value="default" selected>Override...</option>
+              <option value="correct">✅ Grant Mark (correct)</option>
+              <option value="unanswered">⬜ Mark Unanswered</option>`;
+          } else if (q.status === 'ambiguous') {
+            overrideOptions = `
+              <option value="default" selected>Override...</option>
+              <option value="correct">✅ Mark as Correct</option>
+              <option value="incorrect">❌ Mark as Incorrect</option>
+              <option value="unanswered">⬜ Mark Unanswered</option>`;
+          } else {
+            overrideOptions = `
+              <option value="default" selected>—</option>
+              <option value="incorrect">❌ Override to Wrong</option>
+              <option value="unanswered">⬜ Mark Unanswered</option>`;
+          }
+          
+          tr.innerHTML = `
+            <td style="color:var(--text-muted); font-weight:600;">Q${q.question_number}</td>
+            <td style="font-weight: 700; font-family: monospace;">${markedText}</td>
+            <td style="color: var(--green); font-family: monospace; font-weight:700;">${correctText}</td>
+            <td><span class="state-chip ${statusChipClass}" id="statusChip_${q.question_number}">${q.status.replace('_', ' ')}</span></td>
+            <td>
+              <select class="override-select" data-qnum="${q.question_number}" data-orig-status="${q.status}"
+                style="padding: 3px 5px; font-size: 10px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); cursor: pointer; max-width: 130px;">
+                ${overrideOptions}
+              </select>
+            </td>
+          `;
+          gradingTableBody.appendChild(tr);
+        });
+
+        // Bind override select events — pure JS re-scoring, no API call needed
+        document.querySelectorAll('.override-select').forEach(select => {
+          select.addEventListener('change', (e) => {
+            const qNum = parseInt(e.target.dataset.qnum);
+            const origStatus = e.target.dataset.origStatus;
+            const val = e.target.value;
+            
+            const q = report.per_question.find(item => item.question_number === qNum);
+            if (q) {
+              q.status = (val === 'default') ? origStatus : val;
+            }
+
+            // Update status chip
+            const chip = document.getElementById(`statusChip_${qNum}`);
+            if (chip) {
+              const displayStatus = (val === 'default') ? origStatus : val;
+              chip.textContent = displayStatus.replace('_', ' ');
+              chip.className = 'state-chip ' + (displayStatus === 'correct' ? 'filled' : displayStatus === 'unanswered' ? 'empty' : 'ambiguous');
+            }
+
+            // Show/hide Save Override button (only in single sheet mode, not batch)
+            const hasOverrides = report.per_question.some(qItem => {
+              const sel = document.querySelector(`.override-select[data-qnum="${qItem.question_number}"]`);
+              return sel && sel.value !== 'default';
+            });
+            const isBatch = window.batchResults && window.batchResults.length > 0;
+            document.getElementById('saveOverrideBtn').style.display = (hasOverrides && !isBatch) ? 'inline-block' : 'none';
+            
+            // Recompute scores live
+            recalculateReportScores(report);
+          });
+        });
+      } else {
+        scoreSection.style.display = 'none';
+        btnShowGrading.style.display = 'none';
+        showBubblesTab();
+      }
+
+      // Image
+      showImage('annotated');
+
+      // Table
+      const tbody = document.getElementById('bubbleTableBody');
+      tbody.innerHTML = '';
+      (data.bubbles || []).forEach((b, i) => {
+        const tr = document.createElement('tr');
+        
+        let reviewCell = b.needs_review ? '🔍' : '—';
+        if (b.needs_review) {
+          reviewCell = `
+            <div style="display:flex; gap:4px;">
+              <button class="btn btn-secondary override-bubble-btn" data-index="${i}" data-action="filled" style="padding: 2px 6px; font-size: 10px;">✓ Fill</button>
+              <button class="btn btn-secondary override-bubble-btn" data-index="${i}" data-action="empty" style="padding: 2px 6px; font-size: 10px;">✗ Empty</button>
+            </div>
+          `;
+        }
+
+        tr.innerHTML = `
+          <td style="color:var(--text-muted)">${i + 1}</td>
+          <td><span class="state-chip ${b.state}">${b.state}</span></td>
+          <td>${(b.fill_ratio * 100).toFixed(1)}%</td>
+          <td>${(b.confidence * 100).toFixed(0)}%</td>
+          <td>${reviewCell}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      tableCard.style.display = '';
+
+      // Bind override buttons
+      document.querySelectorAll('.override-bubble-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const index = parseInt(e.target.dataset.index);
+          const action = e.target.dataset.action;
+          
+          // Update bubble state locally
+          resultData.bubbles[index].state = action;
+          resultData.bubbles[index].needs_review = false;
+          
+          const origText = e.target.textContent;
+          e.target.textContent = '...';
+          
+          try {
+            const reqPayload = {
+              session_id: document.getElementById('sessionIdInput').value.trim() || 'default',
+              questions_per_column: 15,
+              num_columns: 2,
+              options: "ABCD",
+              bubbles: resultData.bubbles
+            };
+            
+            const resp = await fetch(`${GATEWAY_URL}/re-score`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(reqPayload)
+            });
+            if (!resp.ok) throw new Error("Failed to re-score sheet");
+            
+            const scoreResp = await resp.json();
+            resultData.score_report = scoreResp;
+            
+            // Re-render UI
+            renderResults(resultData);
+          } catch (err) {
+            alert(err.message);
+            renderResults(resultData);
+          }
+        });
+      });
+    }
+
+    // ── Image tabs ────────────────────────────────────────
+    document.querySelectorAll('.image-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        if (!resultData) return;
+        document.querySelectorAll('.image-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        showImage(tab.dataset.view);
+      });
+    });
+
+    function showImage(view) {
+      if (!resultData) return;
+      const key = view + '_image_b64';
+      const b64 = resultData[key];
+      if (b64) {
+        resultImage.src = 'data:image/jpeg;base64,' + b64;
+        resultImage.style.display = '';
+        placeholder.style.display = 'none';
+      }
+    }
+
+    // ── Data Gateway & Reports ────────────────────────────
+    
+    document.getElementById('submitDbBtn').addEventListener('click', async () => {
+      let itemsToSubmit = [];
+      if (window.batchResults && window.batchResults.length > 0) {
+        itemsToSubmit = window.batchResults;
+      } else if (resultData) {
+        itemsToSubmit = [resultData];
+      }
+
+      if (itemsToSubmit.length === 0 || !itemsToSubmit[0].score_report) {
+        document.getElementById('dbStatus').textContent = '❌ No graded result to submit.';
+        document.getElementById('dbStatus').style.color = 'var(--red)';
+        return;
+      }
+      
+      const submitBtn = document.getElementById('submitDbBtn');
+      submitBtn.disabled = true;
+      const statusEl = document.getElementById('dbStatus');
+      statusEl.textContent = `Submitting ${itemsToSubmit.length} results...`;
+      statusEl.style.color = 'var(--text-muted)';
+      
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      const subject = document.getElementById('subjectInput').value.trim() || 'Evaluation Session';
+      const section = document.getElementById('sectionInput').value.trim() || '';
+      const expectedStudents = parseInt(document.getElementById('expectedStudentsInput').value) || 0;
+      
+      const token = localStorage.getItem('session_token') || '';
+      const authHeaders = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      };
+      
+      try {
+        // First ensure session exists (create if not)
+        try {
+          const checkResp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}`, {
+            headers: authHeaders
+          });
+          if (checkResp.status === 404) {
+            await fetch(`${GATEWAY_URL}/api/sessions`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({ 
+                id: sessionId, 
+                subject: subject,
+                section: section,
+                total_questions: itemsToSubmit[0].score_report.total_questions,
+                expected_students: expectedStudents
+              })
+            });
+          }
+        } catch(e) { console.warn(e); }
+        
+        let successCount = 0;
+        let duplicateCount = 0;
+        // Then submit each result
+        for (const item of itemsToSubmit) {
+          const report = item.score_report;
+          if (!report) continue;
+          
+          let currentUsn = item.usn || 'UNKNOWN';
+          // Ensure we grab any manual edits from the UI if this is the currently viewed item
+          if (item === resultData) {
+            const uiUsn = document.getElementById('usnInput').value.trim().toUpperCase();
+            if (uiUsn) currentUsn = uiUsn;
+          }
+
+          const payload = {
+            session_id: sessionId,
+            usn: currentUsn,
+            score: report.correct,
+            total: report.total_questions,
+            correct: report.correct,
+            incorrect: report.incorrect,
+            unanswered: report.unanswered,
+            multiple_marked: report.multiple_marked,
+            score_percent: report.score_percent,
+            per_question: report.per_question,
+            expected_students: expectedStudents,
+            annotated_image: item.annotated_image_b64 || null
+          };
+          
+          const resp = await fetch(`${GATEWAY_URL}/api/results`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify(payload)
+          });
+          
+          if (resp.ok) {
+             const resData = await resp.json().catch(() => ({}));
+             if (resData && resData.was_duplicate) {
+               duplicateCount++;
+             }
+             successCount++;
+          } else {
+             const errData = await resp.json().catch(() => ({}));
+             if (errData && errData.error) {
+               alert(`Failed to save result for ${currentUsn}: ${errData.error}`);
+             }
+          }
+        }
+        
+        let msg = `✅ Saved ${successCount}/${itemsToSubmit.length} results to database!`;
+        if (duplicateCount > 0) {
+          msg += ` (ℹ️ ${duplicateCount} existing record(s) updated)`;
+        }
+        statusEl.textContent = msg;
+        statusEl.style.color = 'var(--green)';
+        
+        window._resultSaved = true;
+        
+        // Re-fetch pending count from database gateway
+        await fetchPendingCount();
+      } catch (err) {
+        statusEl.textContent = `❌ Error: Could not connect to Data Gateway on port 3000.`;
+        statusEl.style.color = 'var(--red)';
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+    
+    document.getElementById('initSessionBtn').addEventListener('click', async () => {
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      const absenteesStr = document.getElementById('absentUsnsInput').value;
+      const rosterStr = document.getElementById('rosterUsnsInput').value;
+      const useRosterOrder = document.getElementById('useRosterOrderCheckbox').checked;
+      const statusEl = document.getElementById('initSessionStatus');
+      
+      const usns = absenteesStr.split(/[\n,\t\r]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+      const roster = rosterStr.split(/[\n,\t\r]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+      const expectedStudents = parseInt(document.getElementById('expectedStudentsInput').value) || 0;
+      
+      if (expectedStudents <= 0) {
+         statusEl.textContent = '❌ Expected students must be > 0';
+         statusEl.style.color = 'var(--red)';
+         return;
+      }
+
+      statusEl.textContent = 'Initializing Session...';
+      try {
+        const subject = document.getElementById('subjectInput').value.trim() || 'Evaluation Session';
+        const section = document.getElementById('sectionInput').value.trim() || '';
+        
+        // Initialize/Update session (UPSERT)
+        const sessionResp = await fetch(`${GATEWAY_URL}/api/sessions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            id: sessionId, 
+            subject: subject,
+            section: section,
+            total_questions: 30, // Fallback if no result was uploaded yet
+            expected_students: expectedStudents,
+            roster: roster,
+            use_roster_order: useRosterOrder
+          })
+        });
+        if (!sessionResp.ok) throw new Error('Failed to initialize session database configuration');
+
+        // Submit absentees if any
+        if (usns.length > 0) {
+          const resp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}/absentees`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ session_id: sessionId, usns })
+          });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        }
+        
+        statusEl.textContent = `✅ Session initialized. ${usns.length} absentees saved!`;
+        statusEl.style.color = 'var(--green)';
+        
+        // Re-fetch pending count from database gateway
+        await fetchPendingCount();
+        
+        // Set state and unlock page 2 navigation
+        window._sessionInitialized = true;
+        document.getElementById('btnGoToCapture').disabled = false;
+        
+        // Unlock Step 2
+        document.getElementById('workflowStepsContainer').style.opacity = '1';
+        document.getElementById('workflowStepsContainer').style.pointerEvents = 'auto';
+        
+        // Lock Step 1
+        const initBtn = document.getElementById('initSessionBtn');
+        document.getElementById('sessionIdInput').disabled = true;
+        document.getElementById('subjectInput').disabled = true;
+        document.getElementById('sectionInput').disabled = true;
+        document.getElementById('expectedStudentsInput').disabled = true;
+        document.getElementById('absentUsnsInput').disabled = true;
+        document.getElementById('rosterUsnsInput').disabled = true;
+        document.getElementById('useRosterOrderCheckbox').disabled = true;
+        initBtn.disabled = true;
+        initBtn.textContent = '🔒 Session Locked';
+        
+      } catch (err) {
+        statusEl.textContent = `❌ Error: ${err.message}`;
+        statusEl.style.color = 'var(--red)';
+      }
+    });
+    
+    async function fetchAndDownload(url, filename) {
+      const token = localStorage.getItem('session_token');
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+        if (!response.ok) {
+          const err = await response.json().catch(() => ({}));
+          throw new Error(err.error || `HTTP ${response.status}`);
+        }
+        const blob = await response.blob();
+        const blobUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(blobUrl);
+      } catch (err) {
+        alert(`Failed to download report: ${err.message}`);
+      }
+    }
+
+    document.getElementById('downloadExcelBtn').addEventListener('click', () => {
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      const token = localStorage.getItem('session_token');
+      window.open(`${GATEWAY_URL}/api/reports/download/${sessionId}?format=excel&token=${encodeURIComponent(token)}`, '_blank');
+    });
+
+    document.getElementById('downloadPdfBtn').addEventListener('click', () => {
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      const token = localStorage.getItem('session_token');
+      window.open(`${GATEWAY_URL}/api/reports/download/${sessionId}?format=pdf&detail=false&token=${encodeURIComponent(token)}`, '_blank');
+    });
+
+    document.getElementById('downloadDetailedPdfBtn').addEventListener('click', () => {
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      const token = localStorage.getItem('session_token');
+      window.open(`${GATEWAY_URL}/api/reports/download/${sessionId}?format=pdf&detail=true&token=${encodeURIComponent(token)}`, '_blank');
+    });
+
+    document.getElementById('manualCaptureBtn').addEventListener('click', () => {
+      const data = window._lastReceivedFrame;
+      if (!data || !data.score_report) {
+        alert("Please hold the OMR sheet steady in front of the camera until it starts detecting options.");
+        return;
+      }
+      
+      window._webcamFrozen = true;
+      window._frozenResult = data;
+      resultData = data;
+      stopScanning();
+      if (ws) { ws.close(); ws = null; }
+      
+      document.getElementById('webcamFreezeBar').style.display = 'block';
+      document.getElementById('webcamScanGuide').style.display = 'none';
+      const captureBtn = document.getElementById('manualCaptureBtn');
+      if (captureBtn) captureBtn.style.display = 'none';
+      webcamStatus.textContent = '✅ Scan Frozen.';
+      webcamStatus.style.color = 'var(--green)';
+      
+      if (data.annotated_image_b64) {
+        webcamVideo.style.display = 'none';
+        webcamRenderImage.src = 'data:image/jpeg;base64,' + data.annotated_image_b64;
+        webcamRenderImage.style.display = 'block';
+      }
+      
+      if (data.score_report) {
+        hudScore.textContent = data.score_report.score_percent.toFixed(1) + '%';
+        hudScore.style.color = data.score_report.score_percent >= 40.0 ? '#4ade80' : '#f87171';
+        hudCorrect.textContent = data.score_report.correct + ' / ' + data.score_report.total_questions;
+        hudIncorrect.textContent = data.score_report.incorrect;
+        const hasReview = data.score_report.incorrect > 0 || data.score_report.unanswered > 0;
+        hudReviewStatus.textContent = hasReview ? '⚠️ REVIEW REQUIRED' : '🟢 STATUS: OK';
+        hudReviewStatus.style.background = hasReview ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)';
+        hudReviewStatus.style.color = hasReview ? '#f87171' : '#4ade80';
+        hudReviewStatus.style.borderColor = hasReview ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.2)';
+      }
+      webcamHudCard.style.display = 'block';
+      renderResults(resultData);
+    });
+
+    document.getElementById('downloadStudentSheetPdfBtn').addEventListener('click', () => {
+      if (!resultData || !resultData.score_report) {
+        alert("No OMR scan result is currently loaded.");
+        return;
+      }
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const report = resultData.score_report;
+        const usn = document.getElementById('usnInput').value.trim().toUpperCase() || resultData.usn || 'UNKNOWN';
+        const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+        const subject = document.getElementById('subjectInput').value.trim() || 'Evaluation Session';
+        
+        // Page 1: Evaluation Summary
+        doc.setFont("Helvetica", "bold");
+        doc.setFontSize(20);
+        doc.setTextColor(79, 70, 229); // Indigo
+        doc.text("OMR Student Evaluation Report", 14, 20);
+        
+        doc.setFontSize(10);
+        doc.setTextColor(100, 116, 139); // Slate-500
+        doc.setFont("Helvetica", "normal");
+        doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 26);
+        
+        // Divider line
+        doc.setDrawColor(226, 232, 240); // Slate-200
+        doc.line(14, 29, 196, 29);
+        
+        // Metadata Panel
+        doc.setFont("Helvetica", "bold");
+        doc.setFontSize(11);
+        doc.setTextColor(15, 23, 42); // Slate-900
+        doc.text("USN / Candidate ID:", 14, 38);
+        doc.text("Subject:", 14, 44);
+        doc.text("Session ID:", 14, 50);
+        
+        doc.setFont("Helvetica", "normal");
+        doc.setTextColor(51, 65, 85); // Slate-700
+        doc.text(usn, 60, 38);
+        doc.text(subject, 60, 44);
+        doc.text(sessionId, 60, 50);
+        
+        // Score Panel
+        doc.setFillColor(248, 250, 252); // Slate-50
+        doc.rect(120, 33, 76, 21, "F");
+        doc.setDrawColor(226, 232, 240);
+        doc.rect(120, 33, 76, 21, "S");
+        
+        doc.setFont("Helvetica", "bold");
+        doc.setFontSize(12);
+        doc.setTextColor(79, 70, 229);
+        const percent = report.score_percent !== undefined ? report.score_percent : 0;
+        doc.text(`Score: ${Number(percent).toFixed(2)}%`, 124, 41);
+        
+        doc.setFont("Helvetica", "normal");
+        doc.setFontSize(9);
+        doc.setTextColor(100, 116, 139);
+        doc.text(`Correct: ${report.correct} / ${report.total_questions}`, 124, 48);
+        
+        // Question table header
+        doc.setFont("Helvetica", "bold");
+        doc.setFontSize(12);
+        doc.setTextColor(15, 23, 42);
+        doc.text("Question Breakdown", 14, 62);
+        doc.line(14, 65, 196, 65);
+        
+        const col1X = 14;
+        const col2X = 110;
+        let startY = 74;
+        
+        doc.setFontSize(9);
+        doc.setFont("Helvetica", "bold");
+        doc.setTextColor(100, 116, 139);
+        doc.text("Q#", col1X, startY - 4);
+        doc.text("Marked", col1X + 15, startY - 4);
+        doc.text("Correct", col1X + 35, startY - 4);
+        doc.text("Status", col1X + 55, startY - 4);
+        
+        doc.text("Q#", col2X, startY - 4);
+        doc.text("Marked", col2X + 15, startY - 4);
+        doc.text("Correct", col2X + 35, startY - 4);
+        doc.text("Status", col2X + 55, startY - 4);
+        
+        doc.setLineWidth(0.2);
+        doc.line(col1X, startY - 2, col1X + 75, startY - 2);
+        doc.line(col2X, startY - 2, col2X + 75, startY - 2);
+        
+        const perQ = report.per_question || [];
+        const numQuestions = report.total_questions || 30;
+        for (let i = 0; i < numQuestions; i++) {
+          const q = perQ[i];
+          const isSecondCol = i >= Math.ceil(numQuestions / 2);
+          const xOffset = isSecondCol ? col2X : col1X;
+          const yOffset = startY + (i % Math.ceil(numQuestions / 2)) * 8;
+          
+          if (q) {
+            doc.setFont("Helvetica", "normal");
+            doc.setTextColor(51, 65, 85);
+            doc.text(`${q.question_index !== undefined ? q.question_index : (i + 1)}`, xOffset, yOffset);
+            
+            const marked = q.marked_options && q.marked_options.length > 0 ? q.marked_options.join(",") : "—";
+            doc.text(marked, xOffset + 15, yOffset);
+            
+            const correctOpt = q.correct_option || "—";
+            doc.text(correctOpt, xOffset + 35, yOffset);
+            
+            if (q.status === "correct") {
+              doc.setTextColor(5, 150, 105);
+              doc.setFont("Helvetica", "bold");
+              doc.text("PASS", xOffset + 55, yOffset);
+            } else if (q.status === "incorrect" || q.status === "multiple_marked" || q.status === "ambiguous") {
+              doc.setTextColor(220, 38, 38);
+              doc.setFont("Helvetica", "bold");
+              doc.text("FAIL", xOffset + 55, yOffset);
+            } else {
+              doc.setTextColor(107, 114, 128);
+              doc.setFont("Helvetica", "normal");
+              doc.text("BLANK", xOffset + 55, yOffset);
+            }
+          } else {
+            doc.setFont("Helvetica", "normal");
+            doc.setTextColor(148, 163, 184);
+            doc.text(`${i + 1}`, xOffset, yOffset);
+            doc.text("—", xOffset + 15, yOffset);
+            doc.text("—", xOffset + 35, yOffset);
+            doc.text("BLANK", xOffset + 55, yOffset);
+          }
+        }
+        
+        // Page 2: Annotated image
+        const imgB64 = resultData.annotated_image_b64;
+        if (imgB64) {
+          doc.addPage();
+          doc.setFont("Helvetica", "bold");
+          doc.setFontSize(14);
+          doc.setTextColor(79, 70, 229);
+          doc.text("Annotated OMR Sheet Scan", 14, 15);
+          doc.line(14, 18, 196, 18);
+          
+          doc.addImage("data:image/jpeg;base64," + imgB64, "JPEG", 14, 22, 182, 255);
+        }
+        
+        doc.save(`OMR_Result_${usn}_${sessionId}.pdf`);
+      } catch (err) {
+        alert("Failed to generate student PDF report: " + err.message);
+      }
+    });
+
+    // ── Error handling ────────────────────────────────────
+    function showError(msg) {
+      errorAlert.textContent = '❌ ' + msg;
+      errorAlert.classList.add('show');
+    }
+    function hideError() {
+      errorAlert.classList.remove('show');
+    }
+    // ── Teacher Confirmation Modal Logic ────────────────
+    const confirmModal = document.getElementById('confirmModal');
+    const modalUsnInput = document.getElementById('modalUsnInput');
+    const modalScoreSummary = document.getElementById('modalScoreSummary');
+    const modalGradingBody = document.getElementById('modalGradingBody');
+    
+    function openConfirmModal() {
+      if (!resultData || !resultData.score_report) {
+        alert('No graded result to review. Please run the evaluation pipeline first.');
+        return;
+      }
+
+      const modalVerSel = document.getElementById('modalVersionSelect');
+      if (modalVerSel) {
+        modalVerSel.value = (resultData && resultData.version) ? resultData.version : (document.getElementById('scanVersionSelect').value || 'DEFAULT');
+      }
+      
+      const report = resultData.score_report;
+      const currentUsn = document.getElementById('usnInput').value.trim() || resultData.usn || 'UNKNOWN';
+      
+      // Fill USN
+      modalUsnInput.value = currentUsn;
+      
+      // Fill score summary
+      const correct = report.per_question.filter(q => q.status === 'correct').length;
+      const incorrect = report.per_question.filter(q => q.status === 'incorrect').length;
+      const unanswered = report.per_question.filter(q => q.status === 'unanswered' || q.status === 'empty').length;
+      const multi = report.per_question.filter(q => q.status === 'multiple_marked').length;
+      const total = report.total_questions;
+      const pct = total > 0 ? ((correct / total) * 100).toFixed(1) : 0;
+      
+      modalScoreSummary.innerHTML = `
+        <div style="flex:1; background:var(--bg-input); padding:10px; border-radius:8px; text-align:center; border:1px solid var(--border);">
+          <div style="font-size:20px; font-weight:800; color:var(--green);">${correct}</div>
+          <div style="font-size:8px; color:var(--text-muted); text-transform:uppercase;">Correct</div>
+        </div>
+        <div style="flex:1; background:var(--bg-input); padding:10px; border-radius:8px; text-align:center; border:1px solid var(--border);">
+          <div style="font-size:20px; font-weight:800; color:var(--red);">${incorrect}</div>
+          <div style="font-size:8px; color:var(--text-muted); text-transform:uppercase;">Incorrect</div>
+        </div>
+        <div style="flex:1; background:var(--bg-input); padding:10px; border-radius:8px; text-align:center; border:1px solid var(--border);">
+          <div style="font-size:20px; font-weight:800; color:var(--gray);">${unanswered}</div>
+          <div style="font-size:8px; color:var(--text-muted); text-transform:uppercase;">Unanswered</div>
+        </div>
+        <div style="flex:1; background:var(--bg-input); padding:10px; border-radius:8px; text-align:center; border:1px solid var(--border);">
+          <div style="font-size:20px; font-weight:800; color:var(--amber);">${multi}</div>
+          <div style="font-size:8px; color:var(--text-muted); text-transform:uppercase;">Multiple</div>
+        </div>
+        <div style="flex:1; background:var(--bg-input); padding:10px; border-radius:8px; text-align:center; border:1px solid var(--border);">
+          <div style="font-size:20px; font-weight:800; color:${parseFloat(pct) >= 40 ? 'var(--green)' : 'var(--red)'};">${pct}%</div>
+          <div style="font-size:8px; color:var(--text-muted); text-transform:uppercase;">Score</div>
+        </div>
+      `;
+      
+      // Fill per-question table with overrides
+      modalGradingBody.innerHTML = '';
+      (report.per_question || []).forEach(q => {
+        const tr = document.createElement('tr');
+        const markedText = q.marked_options.length > 0 ? q.marked_options.join(', ') : '\u2014';
+        const correctText = q.correct_option || '\u2014';
+        
+        let chipClass = 'empty';
+        let chipColor = '';
+        if (q.status === 'correct') { chipClass = 'filled'; chipColor = 'background:rgba(16,185,129,0.2); color:#34d399;'; }
+        else if (q.status === 'incorrect') { chipClass = 'ambiguous'; chipColor = 'background:rgba(239,68,68,0.2); color:#f87171;'; }
+        else if (q.status === 'multiple_marked') { chipClass = 'ambiguous'; chipColor = 'background:rgba(245,158,11,0.2); color:#fbbf24;'; }
+        else { chipColor = 'background:rgba(156,163,175,0.2); color:#9ca3af;'; }
+        
+        tr.innerHTML = `
+          <td style="color:var(--text-muted)">Q${q.question_number}</td>
+          <td style="font-weight:700;">${markedText}</td>
+          <td style="color:var(--text-secondary);">${correctText}</td>
+          <td><span class="state-chip ${chipClass}" style="font-size:10px;">${q.status}</span></td>
+          <td>
+            <select class="modal-override" data-qnum="${q.question_number}" style="padding:2px 4px; font-size:10px; border-radius:4px; border:1px solid var(--border); background:var(--bg-input); color:var(--text-primary); cursor:pointer;">
+              <option value="default">--</option>
+              <option value="correct" ${q.status === 'correct' ? 'disabled' : ''}>\u2705 Correct</option>
+              <option value="incorrect" ${q.status === 'incorrect' ? 'disabled' : ''}>\u274c Wrong</option>
+              <option value="unanswered" ${q.status === 'unanswered' || q.status === 'empty' ? 'disabled' : ''}>\u2796 Unanswered</option>
+              <option value="multiple_marked" ${q.status === 'multiple_marked' ? 'disabled' : ''}>\u26a0\ufe0f Multiple</option>
+            </select>
+          </td>
+        `;
+        modalGradingBody.appendChild(tr);
+      });
+      
+      // Bind modal override selects
+      document.querySelectorAll('.modal-override').forEach(sel => {
+        sel.addEventListener('change', (e) => {
+          const qNum = parseInt(e.target.dataset.qnum);
+          const val = e.target.value;
+          if (val === 'default') return;
+          
+          const q = report.per_question.find(item => item.question_number === qNum);
+          if (q) {
+            q.status = val;
+            // Update the chip in the same row
+            const chip = e.target.closest('tr').querySelector('.state-chip');
+            chip.textContent = val;
+            chip.className = 'state-chip ' + (val === 'correct' ? 'filled' : val === 'incorrect' || val === 'multiple_marked' ? 'ambiguous' : 'empty');
+            // Reset select
+            e.target.value = 'default';
+            // Recalculate summary
+            openConfirmModal(); // re-render
+          }
+        });
+      });
+      
+      confirmModal.style.display = 'block';
+    }
+    
+    function closeConfirmModal() {
+      confirmModal.style.display = 'none';
+    }
+    
+    // Review button opens the modal
+    document.getElementById('reviewConfirmBtn').addEventListener('click', openConfirmModal);
+    document.getElementById('closeModalBtn').addEventListener('click', closeConfirmModal);
+    document.getElementById('modalCancelBtn').addEventListener('click', closeConfirmModal);
+    
+    const modalVerSelect = document.getElementById('modalVersionSelect');
+    if (modalVerSelect) {
+      modalVerSelect.addEventListener('change', async (e) => {
+        const newVer = e.target.value;
+        if (!resultData || !resultData.bubbles) return;
+        const sessionId = sessionIdInput.value.trim() || 'default';
+        try {
+          const resp = await fetch(`${GATEWAY_URL}/re-score`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              session_id: sessionId,
+              version: newVer,
+              questions_per_column: 15,
+              num_columns: 2,
+              options: 'ABCD',
+              bubbles: resultData.bubbles
+            })
+          });
+          if (resp.ok) {
+            const scoreData = await resp.json();
+            resultData.score_report = scoreData;
+            resultData.version = newVer;
+            openConfirmModal(); // Re-render modal with updated version scores
+          } else {
+            alert(`No answer key registered for Version ${newVer} in session "${sessionId}".`);
+            e.target.value = resultData.version || 'DEFAULT';
+          }
+        } catch(err) {
+          console.error('Modal version change re-score error:', err);
+        }
+      });
+    }
+
+    // Confirm button: apply USN override, mark as confirmed, unlock submit
+    document.getElementById('modalConfirmBtn').addEventListener('click', () => {
+      const confirmedUsn = modalUsnInput.value.trim().toUpperCase();
+      if (!confirmedUsn) {
+        alert('Please enter a valid USN before confirming.');
+        return;
+      }
+      
+      const confirmedVersion = document.getElementById('modalVersionSelect')?.value || 'DEFAULT';
+
+      // Apply the confirmed USN and Version
+      document.getElementById('usnInput').value = confirmedUsn;
+      if (resultData) {
+        resultData.usn = confirmedUsn;
+        resultData.version = confirmedVersion;
+      }
+      
+      // Recalculate scores after any overrides
+      updateScoreSummary();
+      renderResults(resultData);
+      
+      // Mark as confirmed
+      window._teacherConfirmed = true;
+      document.getElementById('confirmationBadge').style.display = 'block';
+      document.getElementById('submitDbBtn').style.display = '';
+      document.getElementById('submitDbBtn').disabled = false;
+      document.getElementById('reviewConfirmBtn').innerHTML = '✅ Reviewed';
+      
+      closeConfirmModal();
+      // NOTE: DB submit is manual — click "Submit Result to DB" to save
+    });
+
+    // ── Webcam & WebSocket Controller ─────────────────────
+    const tabUploadMode = document.getElementById('tabUploadMode');
+    const tabWebcamMode = document.getElementById('tabWebcamMode');
+    const uploadModeContainer = document.getElementById('uploadModeContainer');
+    const webcamModeContainer = document.getElementById('webcamModeContainer');
+    const webcamVideo = document.getElementById('webcamVideo');
+    const webcamRenderImage = document.getElementById('webcamRenderImage');
+    const webcamHudCard = document.getElementById('webcamHudCard');
+    const hudUsn = document.getElementById('hudUsn');
+    const hudScore = document.getElementById('hudScore');
+    const hudCorrect = document.getElementById('hudCorrect');
+    const hudIncorrect = document.getElementById('hudIncorrect');
+    const hudReviewStatus = document.getElementById('hudReviewStatus');
+    const webcamCanvas = document.getElementById('webcamCanvas');
+    const startWebcamBtn = document.getElementById('startWebcamBtn');
+    const stopWebcamBtn = document.getElementById('stopWebcamBtn');
+    const webcamStatus = document.getElementById('webcamStatus');
+    
+    let localStream = null;
+    let ws = null;
+    let scanInterval = null;
+    let isScanning = false;
+    let alignedFramesCount = 0;
+    window._currentAssignedUsn = null;
+    
+    // Tab switching
+    tabUploadMode.addEventListener('click', () => {
+      tabUploadMode.classList.add('active');
+      tabWebcamMode.classList.remove('active');
+      uploadModeContainer.style.display = 'block';
+      webcamModeContainer.style.display = 'none';
+      stopWebcam();
+    });
+    
+    tabWebcamMode.addEventListener('click', () => {
+      tabWebcamMode.classList.add('active');
+      tabUploadMode.classList.remove('active');
+      webcamModeContainer.style.display = 'block';
+      uploadModeContainer.style.display = 'none';
+    });
+    
+    startWebcamBtn.addEventListener('click', async () => {
+      try {
+        const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+        if (document.getElementById('useRosterOrderCheckbox').checked) {
+          window._currentAssignedUsn = await getNextRosterUsnFallback(sessionId);
+        } else {
+          window._currentAssignedUsn = null;
+        }
+
+        localStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: 640, height: 480 }
+        });
+        webcamVideo.srcObject = localStream;
+        document.getElementById('webcamScanGuide').style.display = 'block';
+        const manualBtn = document.getElementById('manualCaptureBtn');
+        if (manualBtn) manualBtn.style.display = 'flex';
+        startWebcamBtn.style.display = 'none';
+        stopWebcamBtn.style.display = 'inline-block';
+        webcamStatus.textContent = 'Connecting network tunnel...';
+        webcamStatus.style.color = 'var(--text-secondary)';
+        
+        // Initialize WebSocket
+        let wsUrl = getWebSocketUrl();
+        ws = new WebSocket(wsUrl);
+        
+        ws.onopen = () => {
+          webcamStatus.textContent = 'Streaming live frames...';
+          webcamStatus.style.color = 'var(--green)';
+          startScanning();
+        };
+        
+        ws.onmessage = wsMessageHandler;
+        ws.onerror = wsErrorHandler;
+        ws.onclose = wsCloseHandler;
+        
+        ws.onerror = (err) => {
+          if (!window._webcamFrozen) {
+            webcamStatus.textContent = '❌ Connection error.';
+            webcamStatus.style.color = 'var(--red)';
+          }
+        };
+        
+        ws.onclose = () => {
+          if (!window._webcamFrozen) {
+            webcamStatus.textContent = 'Tunnel closed.';
+            webcamStatus.style.color = 'var(--text-muted)';
+            stopScanning();
+          }
+        };
+        
+      } catch (err) {
+        webcamStatus.textContent = `❌ Camera access failed: ${err.message}`;
+        webcamStatus.style.color = 'var(--red)';
+      }
+    });
+    
+    stopWebcamBtn.addEventListener('click', stopWebcam);
+    
+    function stopWebcam() {
+      stopScanning();
+      window._webcamFrozen = false;
+      window._frozenResult = null;
+      const manualBtn = document.getElementById('manualCaptureBtn');
+      if (manualBtn) manualBtn.style.display = 'none';
+      document.getElementById('webcamFreezeBar').style.display = 'none';
+      webcamRenderImage.style.display = 'none';
+      webcamRenderImage.src = '';
+      webcamVideo.style.display = 'block';
+      document.getElementById('webcamScanGuide').style.display = 'none';
+      webcamHudCard.style.display = 'none';
+      if (localStream) {
+        localStream.getTracks().forEach(track => track.stop());
+        localStream = null;
+      }
+      webcamVideo.srcObject = null;
+      if (ws) {
+        ws.close();
+        ws = null;
+      }
+      startWebcamBtn.style.display = 'inline-block';
+      stopWebcamBtn.style.display = 'none';
+      webcamStatus.textContent = 'Point OMR sheet at camera to scan';
+      webcamStatus.style.color = 'var(--text-secondary)';
+    }
+
+    // ── Manual Capture Button Click Handler ───────────────────
+    const manualCaptureBtn = document.getElementById('manualCaptureBtn');
+    if (manualCaptureBtn) {
+      manualCaptureBtn.addEventListener('click', async () => {
+        if (!localStream || window._webcamFrozen) return;
+        
+        webcamStatus.textContent = '⏳ Processing manual capture...';
+        webcamStatus.style.color = 'var(--amber)';
+        manualCaptureBtn.disabled = true;
+        
+        try {
+          const canvas = document.getElementById('webcamCanvas');
+          const ctx = canvas.getContext('2d');
+          canvas.width = webcamVideo.videoWidth || 640;
+          canvas.height = webcamVideo.videoHeight || 480;
+          ctx.drawImage(webcamVideo, 0, 0, canvas.width, canvas.height);
+          
+          const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+          const formData = new FormData();
+          formData.append('file', blob, 'capture.jpg');
+          formData.append('session_id', document.getElementById('sessionIdInput').value.trim() || 'default');
+          formData.append('version', document.getElementById('modalVersionSelect')?.value || document.getElementById('scanVersionSelect')?.value || 'DEFAULT');
+          if (window._currentAssignedUsn) {
+            formData.append('assigned_usn', window._currentAssignedUsn);
+          }
+          
+          const resp = await fetch(`${GATEWAY_URL}/debug/evaluate`, {
+            method: 'POST',
+            body: formData
+          });
+          
+          if (!resp.ok) {
+            const errData = await resp.json().catch(() => ({}));
+            const errMsg = errData.detail || errData.error || 'Invalid OMR sheet';
+            webcamStatus.textContent = `❌ Capture rejected: ${errMsg}`;
+            webcamStatus.style.color = 'var(--red)';
+            showQualityErrorModal('Scan Quality Rejected', errMsg);
+            manualCaptureBtn.disabled = false;
+            return;
+          }
+          
+          const data = await resp.json();
+          if (data.rejected) {
+            const errMsg = data.detail || data.reason || 'Input quality check failed';
+            webcamStatus.textContent = `❌ Capture rejected: ${errMsg}`;
+            webcamStatus.style.color = 'var(--red)';
+            showQualityErrorModal('Scan Quality Rejected', errMsg);
+            manualCaptureBtn.disabled = false;
+            return;
+          }
+          
+          // Freeze scan and show evaluation results
+          window._webcamFrozen = true;
+          window._frozenResult = data;
+          resultData = data;
+          stopScanning();
+          if (ws) { ws.close(); ws = null; }
+          
+          manualCaptureBtn.style.display = 'none';
+          document.getElementById('webcamFreezeBar').style.display = 'block';
+          document.getElementById('webcamScanGuide').style.display = 'none';
+          webcamStatus.textContent = '✅ Manual Scan Frozen.';
+          webcamStatus.style.color = 'var(--green)';
+          
+          if (data.annotated_image_b64) {
+            webcamVideo.style.display = 'none';
+            webcamRenderImage.src = 'data:image/jpeg;base64,' + data.annotated_image_b64;
+            webcamRenderImage.style.display = 'block';
+          }
+          
+          hudUsn.textContent = data.usn || 'UNKNOWN';
+          const hudRes = document.getElementById('hudResolution');
+          if (hudRes) hudRes.textContent = data.image_resolution || '640x480';
+          const hudWarp = document.getElementById('hudWarpStatus');
+          if (hudWarp) {
+            hudWarp.textContent = data.is_warped ? '✅ Warped' : '⚠️ Unwarped';
+            hudWarp.style.color = data.is_warped ? '#4ade80' : '#fbbf24';
+          }
+          if (data.score_report) {
+            hudScore.textContent = data.score_report.score_percent.toFixed(1) + '%';
+            hudScore.style.color = data.score_report.score_percent >= 40.0 ? '#4ade80' : '#f87171';
+            hudCorrect.textContent = data.score_report.correct + ' / ' + data.score_report.total_questions;
+            hudIncorrect.textContent = data.score_report.incorrect;
+            const hasReview = data.score_report.incorrect > 0 || data.score_report.unanswered > 0;
+            hudReviewStatus.textContent = hasReview ? '⚠️ REVIEW REQUIRED' : '🟢 STATUS: OK';
+            hudReviewStatus.style.background = hasReview ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)';
+            hudReviewStatus.style.color = hasReview ? '#f87171' : '#4ade80';
+            hudReviewStatus.style.borderColor = hasReview ? 'rgba(239,68,68,0.2)' : 'rgba(34,197,94,0.2)';
+          }
+          webcamHudCard.style.display = 'block';
+          renderResults(resultData);
+          
+        } catch (err) {
+          console.error(err);
+          webcamStatus.textContent = '❌ Error during manual capture: ' + err.message;
+          webcamStatus.style.color = 'var(--red)';
+        } finally {
+          manualCaptureBtn.disabled = false;
+        }
+      });
+    }
+
+    // ── Save Override button (grading table) ─────────────────
+    document.getElementById('saveOverrideBtn').addEventListener('click', async () => {
+      if (!resultData || !resultData.score_report) return;
+      const report = resultData.score_report;
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      let correct = 0, incorrect = 0, unanswered = 0, multiple_marked = 0;
+      const perQ = (report.per_question || []).map(q => {
+        const s = (window._overrides && window._overrides[q.question_number]) || q.status;
+        if (s === 'correct') correct++;
+        else if (s === 'incorrect') incorrect++;
+        else if (s === 'unanswered') unanswered++;
+        else if (s === 'multiple_marked') multiple_marked++;
+        return { ...q, status: s };
+      });
+      const total = report.total_questions || perQ.length;
+      const score_percent = total > 0 ? parseFloat(((correct / total) * 100).toFixed(2)) : 0;
+      const usn = document.getElementById('usnInput').value.trim().toUpperCase() || resultData.usn || 'UNKNOWN';
+      const btn = document.getElementById('saveOverrideBtn');
+      btn.textContent = 'Saving...'; btn.disabled = true;
+      const selectedVersion = (resultData && resultData.version) || document.getElementById('modalVersionSelect')?.value || document.getElementById('scanVersionSelect')?.value || 'DEFAULT';
+      try {
+        const resp = await fetch(`${GATEWAY_URL}/api/results`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: sessionId, usn, version: selectedVersion, score: correct, total, correct, incorrect, unanswered, multiple_marked, score_percent, per_question: perQ })
+        });
+        if (resp.ok) {
+          btn.textContent = '✅ Overrides Saved!';
+          btn.style.background = 'var(--green)';
+          setTimeout(() => {
+            btn.textContent = '💾 Save Override';
+            btn.style.background = '#2563eb';
+            btn.disabled = false;
+          }, 2500);
+          await fetchPendingCount();
+        } else {
+          alert('❌ Failed to save overrides.');
+          btn.textContent = '💾 Save Override'; btn.disabled = false;
+        }
+      } catch(e) {
+        alert('❌ Error: ' + e.message);
+        btn.textContent = '💾 Save Override'; btn.disabled = false;
+      }
+    });
+
+    const viewDbBtn = document.getElementById('viewDbBtn');
+    if (viewDbBtn) viewDbBtn.addEventListener('click', async () => {
+      const panel = document.getElementById('dbViewerPanel');
+      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+      if (panel.style.display === 'none') return;
+      // Load session list
+      const sel = document.getElementById('dbSessionSelector');
+      sel.innerHTML = '<option value="">Loading sessions...</option>';
+      try {
+        // Fetch all known sessions from gateway debug endpoint
+        const resp = await fetch(`${GATEWAY_URL}/debug/db-status`);
+        const data = await resp.json();
+        // Also try to load sessions from our current session inputs as seeds
+        const curSession = document.getElementById('sessionIdInput').value.trim();
+        const sessionsToShow = new Set();
+        if (curSession) sessionsToShow.add(curSession);
+        // Try fetching sessions via /api/sessions if endpoint exists
+        try {
+          const sResp = await fetch(`${GATEWAY_URL}/api/sessions`);
+          if (sResp.ok) {
+            const sData = await sResp.json();
+            (sData.rows || []).forEach(s => sessionsToShow.add(s.id));
+          }
+        } catch(_) {}
+        sel.innerHTML = '<option value="">Select a session...</option>';
+        sessionsToShow.forEach(id => {
+          const opt = document.createElement('option');
+          opt.value = id; opt.textContent = id;
+          sel.appendChild(opt);
+        });
+        if (data.tables) {
+          document.getElementById('dbResultsTable').innerHTML = `<div style="color:var(--green);margin-bottom:8px;">✅ DB Connected — Tables: ${data.tables.join(', ')}</div>`;
+        }
+      } catch(e) {
+        sel.innerHTML = '<option value="">❌ Cannot connect to gateway</option>';
+        document.getElementById('dbResultsTable').innerHTML = `<div style="color:var(--red);">Error: ${e.message}</div>`;
+      }
+    });
+
+    document.getElementById('dbLoadResultsBtn').addEventListener('click', async () => {
+      const sessionId = document.getElementById('dbSessionSelector').value;
+      if (!sessionId) { alert('Select a session first.'); return; }
+      const tableDiv = document.getElementById('dbResultsTable');
+      tableDiv.innerHTML = 'Loading...';
+      try {
+        const resp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}/results`);
+        const data = await resp.json();
+        const rows = data.rows || [];
+        if (rows.length === 0) { tableDiv.innerHTML = '<em style="color:var(--text-muted)">No results saved yet for this session.</em>'; return; }
+        let html = `<table style="width:100%;border-collapse:collapse;font-size:11px;">
+          <thead><tr style="border-bottom:1px solid var(--border);">
+            <th style="padding:4px 6px;text-align:left">USN</th>
+            <th style="padding:4px 6px;text-align:center">Score%</th>
+            <th style="padding:4px 6px;text-align:center">Correct</th>
+            <th style="padding:4px 6px;text-align:center">Wrong</th>
+            <th style="padding:4px 6px;text-align:center">Unanswered</th>
+            <th style="padding:4px 6px;text-align:center">Multi</th>
+            <th style="padding:4px 6px;text-align:center">Status</th>
+          </tr></thead><tbody>`;
+        rows.forEach(r => {
+          const pct = parseFloat(r.score_percent || 0);
+          const pctColor = pct >= 75 ? 'var(--green)' : pct >= 40 ? 'var(--amber)' : 'var(--red)';
+          html += `<tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:4px 6px;font-family:monospace;font-weight:700;">${r.usn}</td>
+            <td style="padding:4px 6px;text-align:center;font-weight:700;color:${pctColor};">${pct.toFixed(1)}%</td>
+            <td style="padding:4px 6px;text-align:center;color:var(--green);">${r.correct}</td>
+            <td style="padding:4px 6px;text-align:center;color:var(--red);">${r.incorrect}</td>
+            <td style="padding:4px 6px;text-align:center;color:var(--text-muted);">${r.unanswered}</td>
+            <td style="padding:4px 6px;text-align:center;color:var(--amber);">${r.multiple_marked}</td>
+            <td style="padding:4px 6px;text-align:center;">${r.status || 'PRESENT'}</td>
+          </tr>`;
+        });
+        html += '</tbody></table>';
+        tableDiv.innerHTML = html;
+      } catch(e) {
+        tableDiv.innerHTML = `<div style="color:var(--red);">Error: ${e.message}</div>`;
+      }
+    });
+
+    // Webcam freeze action buttons
+    function rescanHandler() {
+      window._webcamFrozen = false;
+      window._frozenResult = null;
+      window._overrides = {};
+      const manualBtn = document.getElementById('manualCaptureBtn');
+      if (manualBtn) manualBtn.style.display = 'flex';
+      document.getElementById('saveOverrideBtn').style.display = 'none';
+      document.getElementById('webcamFreezeBar').style.display = 'none';
+      webcamRenderImage.style.display = 'none';
+      webcamRenderImage.src = '';
+      webcamVideo.style.display = 'block';
+      document.getElementById('webcamScanGuide').style.display = 'block';
+      webcamHudCard.style.display = 'none';
+      webcamStatus.textContent = 'Restarting scan...';
+      webcamStatus.style.color = 'var(--text-secondary)';
+      // Reconnect WebSocket and resume scanning
+      let wsUrl = getWebSocketUrl();
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => { webcamStatus.textContent = 'Streaming live frames...'; webcamStatus.style.color = 'var(--green)'; startScanning(); };
+      ws.onmessage = wsMessageHandler;
+      ws.onerror = wsErrorHandler;
+      ws.onclose = wsCloseHandler;
+    }
+    document.getElementById('webcamRescanBtn').addEventListener('click', rescanHandler);
+
+    // confirmSaveHandler alias — the real logic lives in the inline addEventListener below
+    // (kept as reference for bindFreezeBarButtons)
+    function confirmSaveHandler() {
+      document.getElementById('webcamConfirmSaveBtn')?.dispatchEvent(new Event('click'));
+    }
+
+
+
+    document.getElementById('webcamConfirmSaveBtn').addEventListener('click', async () => {
+      const item = window._frozenResult;
+      if (!item || !item.score_report) {
+        alert('No graded result to save.');
+        return;
+      }
+      
+      const confirmBtn = document.getElementById('webcamConfirmSaveBtn');
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Saving...';
+      
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      const subject = document.getElementById('subjectInput').value.trim() || 'Evaluation Session';
+      const section = document.getElementById('sectionInput').value.trim() || '';
+      const expectedStudents = parseInt(document.getElementById('expectedStudentsInput').value) || 0;
+      
+      try {
+        // Ensure session exists
+        try {
+          const checkResp = await fetch(`${GATEWAY_URL}/api/sessions/${sessionId}`);
+          if (checkResp.status === 404) {
+            await fetch(`${GATEWAY_URL}/api/sessions`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ 
+                id: sessionId, subject, section,
+                total_questions: item.score_report.total_questions,
+                expected_students: expectedStudents
+              })
+            });
+          }
+        } catch(e) { console.warn(e); }
+        
+        // Apply any overrides from grading table
+        const report = item.score_report;
+        let correct = 0, incorrect = 0, unanswered = 0, multiple_marked = 0;
+        const perQ = (report.per_question || []).map(q => {
+          const overriddenStatus = (window._overrides && window._overrides[q.question_number]) || q.status;
+          if (overriddenStatus === 'correct') correct++;
+          else if (overriddenStatus === 'incorrect') incorrect++;
+          else if (overriddenStatus === 'unanswered') unanswered++;
+          else if (overriddenStatus === 'multiple_marked') multiple_marked++;
+          return { ...q, status: overriddenStatus };
+        });
+        const total = report.total_questions || perQ.length;
+        const score_percent = total > 0 ? parseFloat(((correct / total) * 100).toFixed(2)) : 0;
+        
+        // Grab edited USN from UI if any
+        let currentUsn = item.usn || 'UNKNOWN';
+        const uiUsn = document.getElementById('usnInput').value.trim().toUpperCase();
+        if (uiUsn) currentUsn = uiUsn;
+
+        const selectedVersion = (resultData && resultData.version) || (item && item.version) || document.getElementById('modalVersionSelect')?.value || document.getElementById('scanVersionSelect')?.value || 'DEFAULT';
+
+        const payload = {
+          session_id: sessionId, usn: currentUsn, version: selectedVersion,
+          score: correct, total, correct, incorrect, unanswered, multiple_marked,
+          score_percent,
+          per_question: perQ
+        };
+        
+        const resp = await fetch(`${GATEWAY_URL}/api/results`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        
+        if (resp.ok) {
+          // ✅ Don't stop the webcam — keep the annotated frame visible
+          await fetchPendingCount();
+          
+          if (document.getElementById('useRosterOrderCheckbox').checked) {
+            window._currentAssignedUsn = await getNextRosterUsnFallback(sessionId);
+          }
+          
+          // Replace freeze bar with a saved confirmation bar
+          const freezeBar = document.getElementById('webcamFreezeBar');
+          freezeBar.innerHTML = `
+            <div style="font-weight: 700; color: var(--green); font-size: 14px; margin-bottom: 8px;">✅ Saved — USN: ${currentUsn} | Score: ${score_percent.toFixed(1)}%</div>
+            <div style="font-size: 12px; color: var(--text-primary); margin-bottom: 12px;">Annotated sheet shown below. Click Scan Next to evaluate another student.</div>
+            <div style="display: flex; gap: 8px; justify-content: center;">
+              <button class="btn btn-primary" id="scanNextBtn" style="padding: 6px 14px; font-size: 12px; width: auto; background: var(--accent);">📷 Scan Next</button>
+              <button class="btn btn-secondary" id="webcamPdfBtn" style="padding: 6px 14px; font-size: 12px; width: auto; display: flex; align-items: center; gap: 4px;">📥 Download PDF</button>
+            </div>`;
+          
+          // Bind PDF button
+          document.getElementById('webcamPdfBtn').addEventListener('click', downloadReportPDF);
+          
+          // Bind Scan Next
+          document.getElementById('scanNextBtn').addEventListener('click', () => {
+            window._webcamFrozen = false;
+            window._frozenResult = null;
+            window._overrides = {};
+            const manualBtn = document.getElementById('manualCaptureBtn');
+            if (manualBtn) manualBtn.style.display = 'flex';
+            document.getElementById('saveOverrideBtn').style.display = 'none';
+            webcamRenderImage.style.display = 'none';
+            webcamRenderImage.src = '';
+            webcamVideo.style.display = 'block';
+            document.getElementById('webcamScanGuide').style.display = 'block';
+            webcamHudCard.style.display = 'none';
+            webcamStatus.textContent = 'Restarting scan...';
+            webcamStatus.style.color = 'var(--text-secondary)';
+            // Reconnect WS
+            let wsUrl = getWebSocketUrl();
+            ws = new WebSocket(wsUrl);
+            ws.onopen = () => { webcamStatus.textContent = 'Streaming live frames...'; webcamStatus.style.color = 'var(--green)'; startScanning(); };
+            ws.onmessage = wsMessageHandler;
+            ws.onerror = wsErrorHandler;
+            ws.onclose = wsCloseHandler;
+            // Restore freeze bar for next scan
+            freezeBar.innerHTML = `
+              <div style="font-weight: 700; color: var(--green); font-size: 14px; margin-bottom: 8px;">🎉 Sheet Scanned Successfully!</div>
+              <div style="font-size: 12px; color: var(--text-primary); margin-bottom: 12px;">The scan has been frozen. Confirm the score in the HUD card.</div>
+              <div style="display: flex; gap: 8px; justify-content: center;">
+                <button class="btn btn-primary" id="webcamConfirmSaveBtn" style="padding: 6px 12px; font-size: 12px; width: auto; background: var(--green);">Confirm &amp; Save</button>
+                <button class="btn btn-secondary" id="webcamRescanBtn" style="padding: 6px 12px; font-size: 12px; width: auto;">Re-scan</button>
+              </div>`;
+            freezeBar.style.display = 'none';
+            // Rebind new buttons
+            bindFreezeBarButtons();
+          });
+        } else {
+          const errData = await resp.json().catch(() => ({}));
+          alert(`❌ Failed to save: ${errData.error || resp.statusText}`);
+        }
+      } catch (err) {
+        console.error(err);
+        alert('❌ Error saving result: ' + err.message);
+      } finally {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Confirm & Save';
+      }
+    });
+
+    // Theme Toggle UI logic
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const themeToggleIcon = document.getElementById('themeToggleIcon');
+    const themeToggleText = document.getElementById('themeToggleText');
+    
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    document.documentElement.dataset.theme = savedTheme;
+    updateThemeUI(savedTheme);
+    
+    themeToggleBtn.addEventListener('click', () => {
+      const currentTheme = document.documentElement.dataset.theme || 'light';
+      const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = newTheme;
+      localStorage.setItem('theme', newTheme);
+      updateThemeUI(newTheme);
+    });
+    
+    function updateThemeUI(theme) {
+      if (theme === 'light') {
+        themeToggleIcon.textContent = '🌙';
+        themeToggleText.textContent = 'Dark Mode';
+      } else {
+        themeToggleIcon.textContent = '☀️';
+        themeToggleText.textContent = 'Light Mode';
+      }
+    }
+    
+    // ── Blur / sharpness detection (Laplacian variance approximation) ─────────
+    function measureSharpness(ctx, w, h) {
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const pixels = imgData.data;
+      let sum = 0;
+      let sumSq = 0;
+      let count = 0;
+      // Sample every 4th pixel for speed
+      for (let y = 1; y < h - 1; y += 4) {
+        for (let x = 1; x < w - 1; x += 4) {
+          const i = (y * w + x) * 4;
+          // Convert to grayscale
+          const g = (pixels[i] * 0.299 + pixels[i+1] * 0.587 + pixels[i+2] * 0.114);
+          // Laplacian: center - average of 4 neighbors
+          const top    = ((y-1)*w+x)*4;
+          const bot    = ((y+1)*w+x)*4;
+          const left   = (y*w+(x-1))*4;
+          const right  = (y*w+(x+1))*4;
+          const gTop   = pixels[top]*0.299   + pixels[top+1]*0.587   + pixels[top+2]*0.114;
+          const gBot   = pixels[bot]*0.299   + pixels[bot+1]*0.587   + pixels[bot+2]*0.114;
+          const gLeft  = pixels[left]*0.299  + pixels[left+1]*0.587  + pixels[left+2]*0.114;
+          const gRight = pixels[right]*0.299 + pixels[right+1]*0.587 + pixels[right+2]*0.114;
+          const lap = Math.abs(g * 4 - gTop - gBot - gLeft - gRight);
+          sum += lap;
+          sumSq += lap * lap;
+          count++;
+        }
+      }
+      if (count === 0) return 0;
+      const mean = sum / count;
+      const variance = (sumSq / count) - (mean * mean);
+      return variance;
+    }
+
+    let readyForNextFrame = true;
+
+    function startScanning() {
+      if (isScanning) return;
+      isScanning = true;
+      const captureBtn = document.getElementById('manualCaptureBtn');
+      if (captureBtn) captureBtn.style.display = 'block';
+      const ctx = webcamCanvas.getContext('2d');
+      const SHARPNESS_THRESHOLD = 30; // Frames below this variance are too blurry (raised for clarity)
+      let blurryCount = 0;
+      readyForNextFrame = true;
+      
+      scanInterval = setInterval(() => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        if (webcamVideo.readyState < 2) return; // Wait until frame data is ready
+        if (!readyForNextFrame) return; // Wait for previous frame response (backpressure control)
+        
+        try {
+          // Draw video frame onto canvas
+          ctx.drawImage(webcamVideo, 0, 0, webcamCanvas.width, webcamCanvas.height);
+          
+          // Blur check — skip blurry frames
+          const sharpness = measureSharpness(ctx, webcamCanvas.width, webcamCanvas.height);
+          if (sharpness < SHARPNESS_THRESHOLD) {
+            blurryCount++;
+            if (blurryCount % 5 === 0) { // Show status every 5 blurry frames
+              webcamStatus.textContent = '🔍 Stabilizing — hold steady...';
+              webcamStatus.style.color = 'var(--text-secondary)';
+            }
+            return; // Skip this blurry frame
+          }
+          blurryCount = 0;
+          if (webcamStatus.textContent.includes('Stabilizing')) {
+            webcamStatus.textContent = 'Streaming live frames...';
+            webcamStatus.style.color = 'var(--green)';
+          }
+          
+          // Convert to base64 jpeg
+          const dataUrl = webcamCanvas.toDataURL('image/jpeg', 0.75); // 75% quality for sharper frames
+          
+          // Send payload
+          const sessionId = sessionIdInput.value.trim() || 'default';
+          const scanVer = document.getElementById('scanVersionSelect').value || 'DEFAULT';
+          readyForNextFrame = false; // Block until backend replies
+          ws.send(JSON.stringify({
+            image: dataUrl,
+            session_id: sessionId,
+            version: scanVer,
+            assigned_usn: window._currentAssignedUsn || null
+          }));
+        } catch (err) {
+          console.error("Failed to capture/send webcam frame:", err);
+          readyForNextFrame = true;
+        }
+      }, 40); // Run check loop frequently, but throttled by backpressure
+    }
+    
+    function stopScanning() {
+      isScanning = false;
+      readyForNextFrame = true;
+      const captureBtn = document.getElementById('manualCaptureBtn');
+      if (captureBtn) captureBtn.style.display = 'none';
+      if (scanInterval) {
+        clearInterval(scanInterval);
+        scanInterval = null;
+      }
+    }
+
+    // Initial check on load
+    fetchPendingCount();
+
+    // ── PDF Export Feature ───────────────────────────────────
+    async function downloadReportPDF() {
+      if (!resultData) {
+        alert("No evaluated sheet available to export.");
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      const facultyName = document.getElementById('facultyNameInput').value.trim() || 'Evaluator';
+      const timestamp = new Date().toLocaleString();
+
+      // 1. Color Palette & Styling Constants
+      const primaryColor = [79, 70, 229]; // Indigo #4F46E5
+      const secondaryColor = [15, 23, 42]; // Slate #0F172A
+      const lightGray = [248, 250, 252]; // Light Slate background #F8FAFC
+      const borderGray = [226, 232, 240]; // Slate-200 border #E2E8F0
+
+      // 2. Draw Header Band
+      doc.setFillColor(...primaryColor);
+      doc.rect(0, 0, 210, 35, 'F');
+
+      // Title
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(20);
+      doc.text('VISION OMR SYSTEM', 15, 18);
+      
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.text('OFFICIAL EVALUATION & GRADING CERTIFICATE', 15, 25);
+
+      // Decorative Accent
+      doc.setFillColor(167, 139, 250); // Violet #A78BFA
+      doc.rect(0, 35, 210, 2, 'F');
+
+      // 3. Document Details Box (Grid style)
+      let y = 48;
+      doc.setFillColor(...lightGray);
+      doc.rect(12, y, 186, 32, 'F');
+      doc.setDrawColor(...borderGray);
+      doc.setLineWidth(0.3);
+      doc.rect(12, y, 186, 32, 'D');
+
+      // Text inside Details Box
+      doc.setTextColor(...secondaryColor);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.text('SESSION DETAILS', 18, y + 6);
+      
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      
+      const sessionId = document.getElementById('sessionIdInput').value.trim() || 'default';
+      const subject = document.getElementById('subjectInput').value.trim() || 'OMR Exam';
+      const section = document.getElementById('sectionInput').value.trim() || 'N/A';
+      const usn = resultData.usn || 'UNKNOWN';
+      
+      doc.text(`Session ID: ${sessionId}`, 18, y + 14);
+      doc.text(`Subject: ${subject}`, 18, y + 20);
+      doc.text(`Section: ${section}`, 18, y + 26);
+
+      // Score badge in the middle
+      const scorePercentVal = resultData.score_report ? resultData.score_report.score_percent.toFixed(2) : 'N/A';
+      const correct = resultData.score_report ? resultData.score_report.correct : 0;
+      const totalQ = resultData.score_report ? resultData.score_report.total_questions : 0;
+      
+      doc.setFont('helvetica', 'bold');
+      doc.text('EVALUATION RESULTS', 105, y + 6);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Student USN: ${usn}`, 105, y + 14);
+      
+      if (resultData.score_report) {
+        doc.text(`Score: ${correct} / ${totalQ} Correct`, 105, y + 20);
+        // Draw big score badge
+        doc.setFillColor(34, 197, 94); // Green badge
+        doc.rect(155, y + 10, 36, 14, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text(`${scorePercentVal}%`, 173, y + 19, { align: 'center' });
+      } else {
+        doc.text('No answer key graded', 105, y + 20);
+      }
+
+      // Restore defaults
+      doc.setTextColor(...secondaryColor);
+      doc.setFontSize(10);
+      
+      // 4. Render OMR Sheet Image
+      y += 40;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('ANNOTATED OMR SHEET VIEW', 15, y);
+      
+      // Draw border for image
+      const imgWidth = 100;
+      const imgHeight = 133;
+      const imgX = 55; // centered
+      const imgY = y + 4;
+      doc.rect(imgX - 1, imgY - 1, imgWidth + 2, imgHeight + 2, 'D');
+
+      if (resultData.annotated_image_b64) {
+        const imgData = 'data:image/jpeg;base64,' + resultData.annotated_image_b64;
+        doc.addImage(imgData, 'JPEG', imgX, imgY, imgWidth, imgHeight);
+      } else {
+        // Draw placeholder
+        doc.setFillColor(240, 240, 240);
+        doc.rect(imgX, imgY, imgWidth, imgHeight, 'F');
+        doc.setTextColor(150, 150, 150);
+        doc.text('No Image Available', imgX + imgWidth/2, imgY + imgHeight/2, { align: 'center' });
+      }
+
+      // 5. Verification Footer
+      const footerY = 245;
+      doc.setDrawColor(...borderGray);
+      doc.line(15, footerY, 195, footerY);
+
+      doc.setTextColor(...secondaryColor);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.text(`Report Generated: ${timestamp}`, 15, footerY + 6);
+      doc.text(`Vision OMR Platform Secure Verification Code: OMR-${Math.random().toString(36).substr(2, 9).toUpperCase()}`, 15, footerY + 11);
+
+      // Signature Block
+      const sigX = 145;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.text('Faculty Signature', sigX, footerY + 6);
+
+      // Draw cursive signature text using Caveat on canvas
+      const sigCanvas = document.createElement('canvas');
+      sigCanvas.width = 180;
+      sigCanvas.height = 50;
+      const sigCtx = sigCanvas.getContext('2d');
+      
+      sigCtx.fillStyle = '#ffffff';
+      sigCtx.fillRect(0, 0, 180, 50);
+      
+      sigCtx.font = "italic 24px 'Caveat', cursive, serif";
+      sigCtx.fillStyle = '#1e1b4b'; // Deep Indigo
+      sigCtx.fillText(facultyName, 10, 32);
+      
+      // Draw underline flourish
+      sigCtx.strokeStyle = '#4f46e5';
+      sigCtx.lineWidth = 1.5;
+      sigCtx.beginPath();
+      sigCtx.moveTo(10, 38);
+      sigCtx.quadraticCurveTo(50, 42, 100, 38);
+      sigCtx.stroke();
+      
+      const sigImgData = sigCanvas.toDataURL('image/png');
+      doc.addImage(sigImgData, 'PNG', sigX, footerY + 8, 45, 12.5);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.text(facultyName, sigX, footerY + 23);
+
+      doc.save(`OMR_Evaluation_Report_${usn}.pdf`);
+    }
+
+    // downloadStudentSheetPdfBtn is bound above (line 2665) to generate individual student PDF with photo
+
+  </script>
+</body>
+</html>
